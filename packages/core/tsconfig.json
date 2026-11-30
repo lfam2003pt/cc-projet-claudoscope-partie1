@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Aucun type Node : `process`, `fs`, `Buffer`... sont introuvables dans le core (invariant 1).
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}

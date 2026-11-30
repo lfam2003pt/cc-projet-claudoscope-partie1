@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
+  },
+  "include": ["src"],
+  // Les imports de @claudoscope/core sont redirigés vers ses déclarations compilées.
+  "references": [{ "path": "../core/tsconfig.build.json" }]
+}

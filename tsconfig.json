@@ -1,0 +1,10 @@
+{
+  // Fichiers de la racine : tests d'architecture et configuration Vitest.
+  // Chaque paquet a son propre tsconfig.json.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["test", "vitest.config.ts"]
+}

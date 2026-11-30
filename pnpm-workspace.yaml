@@ -1,0 +1,5 @@
+packages:
+  - packages/*
+
+# Refuse l'installation sous une version de Node hors du champ `engines`.
+engineStrict: true
