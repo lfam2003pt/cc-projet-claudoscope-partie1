@@ -140,6 +140,24 @@ La tranche livre aussi les deux formats de rapport, `--fail-on` et les codes de 
 - *Parité ESLint et test* (révision 1) : ESLint interdit au core **tous** les modules Node intégrés (`builtinModules`), comme le test d'architecture, ainsi que `Math.random`, `crypto`, `Intl` et les méthodes `toLocale*` / `localeCompare` (invariant 5).
 - *Méta-tests* (révision 1) : `test/rules-coverage.test.ts` vérifie que chaque règle a son fichier `packages/core/test/<id>.test.ts` et un cas dans les tests du CLI (invariant 6) ; `packages/core/test/report.test.ts` fige la forme du JSON de `schemaVersion` 1 (invariant 8).
 
+### 3.6 Jeu de règles MEM (prévu, à préciser)
+
+Décision du 2026-12-01 : le premier jeu de règles est simplifié en trois règles préfixées `MEM`. Leur périmètre exact sera précisé à l'implémentation de chaque feature : détection, seuils, sévérité et citation.
+
+| ID | Ce qu'elle signale | Source | Sévérité |
+|---|---|---|---|
+| `MEM001` | Un fichier trop long | À relever. Point de départ : la cible de moins de 200 lignes de la doc *memory*, déjà utilisée par `CMD001` | À préciser |
+| `MEM002` | Une section vide : un titre sans contenu avant le titre suivant | À relever | À préciser |
+| `MEM003` | Une structure minimale absente : il manque une section sur les commandes, l'architecture ou la vérification | À relever | À préciser |
+
+Points à trancher à l'implémentation :
+
+- *Articulation avec les règles existantes* : `CMD001` à `CMD003` et `SEC001` sont déjà implémentées, et `MEM001` recouvre `CMD001`. Il reste à décider si les règles MEM remplacent les règles existantes ou s'y ajoutent (question 7). Selon l'invariant 6, un identifiant retiré n'est jamais réutilisé.
+- *Source* (invariant 3) : `MEM002` et `MEM003` doivent chacune citer un passage de la doc officielle, sinon elles n'existent pas. La règle « section démesurée » a été écartée pour ce motif (section 4).
+- *MEM003* : il faut définir ce qui compte comme une section « commandes », « architecture » ou « vérification » (titres reconnus, langue), et si l'absence d'une seule de ces sections suffit à signaler.
+- Les seuils qui ne viennent pas de la doc sont des constantes marquées « choix du projet » (invariant 4).
+- `packages/core/test/rules.test.ts` n'accepte aujourd'hui que les identifiants `CMD` et `SEC` : il faudra l'étendre au préfixe `MEM`.
+
 ## 4. Alternatives écartées
 
 | Alternative | Raison du rejet (trade-off) |
@@ -196,6 +214,7 @@ La tranche livre aussi les deux formats de rapport, `--fail-on` et les codes de 
 4. Qui revérifie les citations quand la doc change, et à quel moment ?
 5. Reporté : l'ordre d'extension après la v1 (`.claude/rules`, `settings.json`, `.mcp.json`, `CLAUDE.local.md`, sous-dossiers) et le suivi récursif des imports.
 6. En attente : une CI (matrice Ubuntu et Windows sous Node 24, avec le pack de la gate 6). D'ici là, les gates sont prouvées en local par `pnpm verify` et les procédures du README.
+7. Les règles `MEM001` à `MEM003` (section 3.6) remplacent-elles les règles `CMD` et `SEC` déjà implémentées, ou s'y ajoutent-elles ? Quel passage de la doc appuie `MEM002` et `MEM003` ? Ces deux points seront tranchés à l'implémentation de chaque règle.
 
 ## 8. Verdict final
 
@@ -216,3 +235,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-01 | 3.1 | `--version` : un manifeste illisible donne le code `2` (erreur d'exécution), et non un rejet non géré. |
 | 2026-12-01 | 6 | Preuves des gates 0, 3, 5 et 6 précisées (`pnpm verify`, `test/barriers.test.ts`, `test/dogfood.test.ts`, procédure de pack). |
 | 2026-12-01 | 7 | Questions 2 (Windows et Linux) et 3 (messages en anglais) tranchées ; question 6 (CI) ajoutée. |
+| 2026-12-01 | 3.6, 7 | Premier jeu de règles simplifié en `MEM001` (fichier trop long), `MEM002` (section vide) et `MEM003` (structure minimale absente), à préciser à l'implémentation ; question 7 ajoutée. |
