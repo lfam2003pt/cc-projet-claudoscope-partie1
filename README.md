@@ -1,6 +1,6 @@
 # claudoscope
 
-Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1). Voir [design-doc-1.md](design-doc-1.md), qui fait foi ([design-doc.md](design-doc.md) est la version d'origine).
+Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1). Voir [design-doc.md](design-doc.md).
 
 ## Usage
 
