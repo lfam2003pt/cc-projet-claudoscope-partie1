@@ -22,9 +22,13 @@ const NODE_BUILTINS = new Set(
 const SURFACES = new Set(["claudoscope", "@claudoscope/cli"]);
 const CHILD_PROCESS = new Set(["child_process", "node:child_process"]);
 
-/** API qui écrivent ou modifient le disque (invariant 2). */
-const WRITE_APIS = new Set(
-  [
+/**
+ * API qui écrivent ou modifient le disque (invariant 2). `open` en fait partie : il peut
+ * ouvrir en écriture. `write` et `link` n'y sont qu'en version `Sync`, parce que
+ * `process.stdout.write` et un lien Markdown sont légitimes.
+ */
+const WRITE_APIS = new Set([
+  ...[
     "writeFile",
     "appendFile",
     "mkdir",
@@ -37,12 +41,40 @@ const WRITE_APIS = new Set(
     "cp",
     "symlink",
     "truncate",
+    "ftruncate",
     "chmod",
+    "fchmod",
+    "lchmod",
     "chown",
+    "fchown",
+    "lchown",
     "utimes",
+    "futimes",
+    "lutimes",
+    "open",
+    "writev",
     "createWriteStream",
   ].flatMap((name) => [name, `${name}Sync`]),
-);
+  "writeSync",
+  "linkSync",
+]);
+
+/** Identifiants qui lisent l'environnement, l'horloge, l'aléatoire ou la locale (invariants 1 et 5). */
+const NON_DETERMINISTIC_IN_CORE = new Set([
+  "process",
+  "Date",
+  "performance",
+  "fetch",
+  "crypto",
+  "random",
+  "Intl",
+  "localeCompare",
+  "toLocaleString",
+  "toLocaleLowerCase",
+  "toLocaleUpperCase",
+  "toLocaleDateString",
+  "toLocaleTimeString",
+]);
 
 /** Modules importés : imports statiques, réexports, `import()` dynamiques et `require`. */
 function importsOf(content: string): string[] {
@@ -78,6 +110,9 @@ export function checkSources(units: readonly SourceUnit[]): Violation[] {
     for (const name of identifiersOf(path, content)) {
       if (WRITE_APIS.has(name)) {
         violations.push({ path, message: `uses write API '${name}' (invariant 2: read-only tool)` });
+      }
+      if (inCore && NON_DETERMINISTIC_IN_CORE.has(name)) {
+        violations.push({ path, message: `uses '${name}' (invariants 1 and 5: no environment, clock, randomness or locale in core)` });
       }
     }
   }

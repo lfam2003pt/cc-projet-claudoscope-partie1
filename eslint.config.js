@@ -1,4 +1,5 @@
 // @ts-check
+import { builtinModules } from "node:module";
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 
@@ -8,29 +9,25 @@ const forbiddenEverywhere = [
   { name: "node:child_process", message: "Invariant 2 : aucun child_process." },
 ];
 
-/** Modules d'entrée/sortie interdits dans le core (invariant 1). */
-const ioModules = [
-  "fs",
-  "fs/promises",
-  "process",
-  "os",
-  "net",
-  "http",
-  "https",
-  "http2",
-  "dgram",
-  "dns",
-  "tls",
-  "worker_threads",
-  "cluster",
-  "readline",
-];
+/**
+ * Tous les modules Node intégrés sont interdits dans le core (invariant 1), comme dans
+ * le test d'architecture : l'éditeur et le test disent la même chose.
+ */
+const nodeBuiltins = builtinModules
+  .flatMap((name) => (name.startsWith("node:") ? [name] : [name, `node:${name}`]))
+  .filter((name) => !forbiddenEverywhere.some((entry) => entry.name === name));
 const forbiddenInCore = [
   ...forbiddenEverywhere,
-  ...ioModules.flatMap((name) => [
-    { name, message: "Invariant 1 : le core ne fait aucune entrée/sortie." },
-    { name: `node:${name}`, message: "Invariant 1 : le core ne fait aucune entrée/sortie." },
-  ]),
+  ...nodeBuiltins.map((name) => ({ name, message: "Invariant 1 : le core n'importe aucun module Node intégré." })),
+];
+
+/** Propriétés qui rendent la sortie dépendante de l'environnement (invariant 5). */
+const localeMessage = "Invariant 5 : aucune dépendance à la locale ; utiliser compareStrings.";
+const nonDeterministicProperties = [
+  { object: "Math", property: "random", message: "Invariant 5 : aucun aléatoire dans le core." },
+  ...["localeCompare", "toLocaleString", "toLocaleLowerCase", "toLocaleUpperCase", "toLocaleDateString", "toLocaleTimeString"].map(
+    (property) => ({ property, message: localeMessage }),
+  ),
 ];
 
 export default tseslint.config(
@@ -60,7 +57,10 @@ export default tseslint.config(
         { name: "fetch", message: "Invariant 1 : le core n'accède pas au réseau." },
         { name: "Date", message: "Invariant 1 : le core ne lit pas l'horloge." },
         { name: "performance", message: "Invariant 1 : le core ne lit pas l'horloge." },
+        { name: "crypto", message: "Invariant 5 : aucun aléatoire dans le core." },
+        { name: "Intl", message: localeMessage },
       ],
+      "no-restricted-properties": ["error", ...nonDeterministicProperties],
     },
   },
 );

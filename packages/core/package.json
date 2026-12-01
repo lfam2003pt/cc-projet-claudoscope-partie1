@@ -2,7 +2,7 @@
   "name": "@claudoscope/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Pure analysis core of claudoscope: no I/O, a single runtime dependency (Markdown parser).",
+  "description": "Internal API of claudoscope, released in lockstep with the CLI, without semver guarantees: pure analysis core, no I/O, a single runtime dependency (Markdown parser).",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -17,8 +17,13 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "src",
+    "!dist/.tsbuildinfo"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"

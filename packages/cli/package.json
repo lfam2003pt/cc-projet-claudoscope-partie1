@@ -12,7 +12,8 @@
     "claudoscope": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo"
   ],
   "scripts": {
     "build": "tsc -b tsconfig.build.json",

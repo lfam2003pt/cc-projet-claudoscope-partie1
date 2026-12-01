@@ -43,6 +43,20 @@ describe("architecture checker detects violations", () => {
     expect(violation?.message).toContain("writeFileSync");
   });
 
+  it.each([["openSync"], ["writeSync"], ["open"], ["linkSync"]])("rejects the write API %s in any package", (name) => {
+    expect(checkSources(cli(`import { ${name} } from "node:fs";\n${name}("x");`))[0]?.message).toContain(name);
+  });
+
+  it.each([
+    ["the clock", "export const now = Date.now();"],
+    ["randomness", "export const dice = Math.random();"],
+    ["the locale", 'export const order = "a".localeCompare("b");'],
+    ["the environment", "export const home = process.env.HOME;"],
+  ])("rejects %s in core, not in the CLI", (_name, source) => {
+    expect(checkSources(core(source))[0]?.message).toContain("invariants 1 and 5");
+    expect(checkSources(cli(source))).toEqual([]);
+  });
+
   it("allows read-only fs in the CLI and pure imports in core", () => {
     expect(checkSources(cli('import { readFileSync, statSync } from "node:fs";'))).toEqual([]);
     expect(checkSources(core('import { fromMarkdown } from "mdast-util-from-markdown";'))).toEqual([]);

@@ -1,5 +1,11 @@
-import { findImports } from "../imports.js";
+import { findImports, TRAILING_PUNCTUATION } from "../imports.js";
 import type { Rule } from "../model.js";
+
+/** Indice ajouté quand le chemin se termine par une ponctuation, qui en fait partie. */
+function punctuationHint(path: string): string {
+  const trailing = TRAILING_PUNCTUATION.exec(path)?.[0];
+  return trailing === undefined ? "" : ` (the trailing '${trailing}' is part of the path)`;
+}
 
 export const cmd002: Rule = {
   id: "CMD002",
@@ -24,7 +30,7 @@ export const cmd002: Rule = {
           column,
           ruleId: cmd002.id,
           severity: cmd002.severity,
-          message: `Import '@${reference.token}' targets '${reference.target}', which does not exist.`,
+          message: `Import '@${reference.token}' targets '${reference.target}', which does not exist${punctuationHint(reference.path)}.`,
         },
       ];
     });

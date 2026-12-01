@@ -51,6 +51,32 @@ describe("CMD002: relative import to a missing file", () => {
     expect(cmd002([root(content)], ["Design Docs/api.md"])).toEqual([]);
   });
 
+  it("ignores prose tokens that do not look like files (scoped packages, mentions, decorators, versions)", () => {
+    const content = [
+      "Install @types/node and @anthropic-ai/sdk.",
+      "Ask @team or @luis for a review.",
+      "Classes use @Injectable and @Component().",
+      "Pin @scope/pkg@1.2.3 in the lockfile.",
+      "",
+    ].join("\n");
+    expect(cmd002([root(content)])).toEqual([]);
+    expect(collectImportTargets([root(content)])).toEqual([]);
+  });
+
+  it("still reports explicit relative paths without an extension", () => {
+    expect(cmd002([root("@./docs/guide\n@../shared/rules\n")]).map((finding) => finding.message)).toEqual([
+      "Import '@./docs/guide' targets 'docs/guide', which does not exist.",
+      "Import '@../shared/rules' targets '../shared/rules', which does not exist.",
+    ]);
+  });
+
+  it("reports trailing punctuation as part of the path, with a hint", () => {
+    const [finding] = cmd002([root("See @README.md.\n")], ["README.md"]);
+    expect(finding?.message).toBe(
+      "Import '@README.md.' targets 'README.md.', which does not exist (the trailing '.' is part of the path).",
+    );
+  });
+
   it("reports columns correctly with CRLF line endings", () => {
     const [finding] = cmd002([root("first\r\nsecond @missing.md\r\n")]);
     expect(finding).toMatchObject({ line: 2, column: 8 });

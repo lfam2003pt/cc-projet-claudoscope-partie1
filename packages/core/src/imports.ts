@@ -22,6 +22,31 @@ export interface ImportReference {
  */
 const IMPORT_PATTERN = /(?<!\S)@((?:\\ |\S)+)/g;
 
+/**
+ * Choix du projet : ponctuation de fin de phrase. Selon la doc, elle fait partie du
+ * chemin ; on la retire seulement pour juger si le jeton ressemble à un fichier.
+ */
+export const TRAILING_PUNCTUATION = /[.,;:!?)\]}>]+$/;
+
+/**
+ * Choix du projet : extension de fichier, qui commence par une lettre. Elle écarte les
+ * versions (`@scope/pkg@1.2.3`) tout en gardant `.md`, `.json`, `.ts`…
+ */
+const FILE_EXTENSION = /\.[A-Za-z][A-Za-z0-9]*$/;
+
+/**
+ * Choix du projet : un jeton n'est un import que s'il ressemble à un fichier, c'est-à-dire
+ * s'il commence par `./` ou `../`, ou si son dernier segment porte une extension. Les paquets
+ * scopés (`@types/node`), les mentions (`@team`) et les décorateurs (`@Injectable`) écrits
+ * en prose ne sont pas des imports voulus : Claude Code les ignore sans bruit, les signaler
+ * en erreur ferait échouer la CI sur un CLAUDE.md sain.
+ */
+export function looksLikeFile(path: string): boolean {
+  if (path.startsWith("./") || path.startsWith("../")) return true;
+  const lastSegment = path.slice(path.lastIndexOf("/") + 1);
+  return FILE_EXTENSION.test(lastSegment);
+}
+
 export function findImports(file: ParsedFile): ImportReference[] {
   const references: ImportReference[] = [];
   for (const match of file.content.matchAll(IMPORT_PATTERN)) {
@@ -34,6 +59,7 @@ export function findImports(file: ParsedFile): ImportReference[] {
 
     const path = token.replaceAll("\\ ", " ");
     const kind = classify(path);
+    if (kind === "relative" && !looksLikeFile(path.replace(TRAILING_PUNCTUATION, ""))) continue;
     references.push({
       token,
       path,

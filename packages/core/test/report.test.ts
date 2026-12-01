@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatJson, formatText, reachesThreshold, type Finding } from "../src/index.js";
+import { formatJson, formatText, reachesThreshold, SCHEMA_VERSION, type Finding } from "../src/index.js";
 
 const warn: Finding = {
   file: "CLAUDE.md",
@@ -44,6 +44,17 @@ describe("report", () => {
       findings: [warn],
       summary: { errors: 0, warnings: 1 },
     });
+  });
+
+  it("keeps the JSON shape of schemaVersion 1 (invariant 8)", () => {
+    // Changer cette forme de façon incompatible impose d'incrémenter SCHEMA_VERSION,
+    // puis de mettre à jour ce test : jamais l'un sans l'autre.
+    expect(SCHEMA_VERSION).toBe(1);
+    const json = JSON.parse(formatJson({ files: ["CLAUDE.md"], findings: [warn] })) as Record<string, unknown>;
+    expect(Object.keys(json)).toEqual(["schemaVersion", "files", "findings", "summary"]);
+    const [finding] = json.findings as Record<string, unknown>[];
+    expect(Object.keys(finding ?? {})).toEqual(["file", "line", "column", "ruleId", "severity", "message"]);
+    expect(Object.keys(json.summary as Record<string, unknown>)).toEqual(["errors", "warnings"]);
   });
 
   it("applies the --fail-on threshold", () => {

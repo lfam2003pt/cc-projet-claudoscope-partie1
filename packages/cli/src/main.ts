@@ -110,8 +110,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     return EXIT_OK;
   }
   if (values.version === true) {
-    io.stdout(`claudoscope ${readVersion()}\n`);
-    return EXIT_OK;
+    // Un manifeste illisible est une erreur d'exécution : code 2, jamais un rejet non géré.
+    try {
+      io.stdout(`claudoscope ${readVersion()}\n`);
+      return EXIT_OK;
+    } catch (error) {
+      io.stderr(`claudoscope: ${error instanceof Error ? error.message : String(error)}\n`);
+      return EXIT_USAGE;
+    }
   }
   const format = values.format;
   const failOn = values["fail-on"];
