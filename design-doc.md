@@ -205,7 +205,7 @@ Points à trancher à l'implémentation :
 | 2 | Tranche verticale | Sur les fixtures, `claudoscope scan` donne : sain → `0` ; CLAUDE.md de 201 lignes → `CMD001`, avec `0` par défaut et `1` sous `--fail-on warn` ; import cassé → `CMD002` et `1` ; import cassé dans un bloc de code → rien ; `./CLAUDE.md` et `./.claude/CLAUDE.md` présents → les deux sont analysés. Les snapshots texte et JSON sont stables. |
 | 3 | Invariants | Un import de `fs` ajouté dans `packages/core` fait échouer ESLint, le typecheck et le test d'architecture (`test/barriers.test.ts` le prouve à chaque `pnpm test`). Le test échoue aussi si un paquet importe `child_process`. Un test échoue si une règle n'a pas de source, pas de fichier de tests ou pas de cas CLI. Deux exécutions donnent une sortie identique à l'octet près. |
 | 4 | Jeu de règles v1 | `CMD003` et `SEC001` passent sur leurs fixtures. Le snapshot de `SEC001` ne contient pas la valeur du secret. |
-| 5 | Dogfooding | claudoscope analyse son propre dépôt sans planter, même sous `--fail-on warn`. Depuis le 2026-12-01, le dépôt n'a plus de CLAUDE.md : le scan rend le code `0`, avec un rapport vide et le message « no CLAUDE.md found » sur stderr. `test/dogfood.test.ts` le rejoue à chaque `pnpm test`, et `pnpm verify` sur le binaire compilé. |
+| 5 | Dogfooding | claudoscope analyse son propre dépôt, même sous `--fail-on warn`. Depuis le 2026-12-02, le dépôt a de nouveau un CLAUDE.md : le scan l'analyse et rend le code `0`, sans diagnostic ni message sur stderr. `test/dogfood.test.ts` le rejoue à chaque `pnpm test`, et `pnpm verify` sur le binaire compilé. |
 | 6 | Publication (hors v1) | Les archives de `pnpm -r pack`, installées dans un dépôt tiers vierge, font fonctionner `npx claudoscope scan`. La preuve est manuelle (procédure dans le README) : `pnpm verify` ne la rejoue pas, parce qu'elle demande le réseau et des processus enfants. Elle sera automatisée avec la CI. |
 
 ## 7. Questions ouvertes
@@ -223,7 +223,7 @@ Points à trancher à l'implémentation :
 **Prêt pour création du dépôt : oui.**
 Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, tests, build) et la structure sont tranchés.
 
-**Révision 1 :** les gates 0 à 5 sont prouvées en local sous Windows, et la gate 6 par une procédure manuelle. Sans CLAUDE.md dans le dépôt, la gate 5 ne prouve plus que l'absence de plantage : aucune règle n'est appliquée à un vrai fichier. Restent ouvertes la preuve sous Linux et l'automatisation de la gate 6, toutes deux liées à la CI (question 6).
+**Révision 1 :** les gates 0 à 5 sont prouvées en local sous Windows, et la gate 6 par une procédure manuelle. Depuis le 2026-12-02, la gate 5 applique de nouveau toutes les règles au CLAUDE.md du dépôt. Restent ouvertes la preuve sous Linux et l'automatisation de la gate 6, toutes deux liées à la CI (question 6).
 
 ## 9. Journal des révisions
 
@@ -239,3 +239,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-01 | 7 | Questions 2 (Windows et Linux) et 3 (messages en anglais) tranchées ; question 6 (CI) ajoutée. |
 | 2026-12-01 | 3.6, 7 | Premier jeu de règles simplifié en `MEM001` (fichier trop long), `MEM002` (section vide) et `MEM003` (structure minimale absente), à préciser à l'implémentation ; question 7 ajoutée. |
 | 2026-12-01 | 3.1, 3.3, 6, 8 | Alignement sur le code : options `--help` et `--version` listées ; dépendance unique du core précisée ; gate 5 et verdict adaptés à la suppression du CLAUDE.md du dépôt. |
+| 2026-12-02 | 6, 8 | Le dépôt a de nouveau un CLAUDE.md : la gate 5 l'analyse sous `--fail-on warn` et attend zéro diagnostic. |
