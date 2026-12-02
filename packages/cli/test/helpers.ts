@@ -56,6 +56,16 @@ export function withStructure(content: string): string {
   return content + (content.includes("\r\n") ? STRUCTURE.replaceAll("\n", "\r\n") : STRUCTURE);
 }
 
+/**
+ * CLAUDE.md de `bytes` octets UTF-8 exactement : un titre, un seul paragraphe d'une ligne
+ * (pas de CMD001), puis STRUCTURE. `eol` choisit les fins de ligne.
+ */
+export function sizedFile(bytes: number, eol: "\n" | "\r\n" = "\n"): string {
+  // Contenu ASCII seulement : un caractère vaut un octet.
+  const build = (size: number) => withStructure(`# Project${eol}${eol}${"x".repeat(size)}${eol}`);
+  return build(bytes - build(0).length);
+}
+
 /** Fichier de `count` lignes en tout, STRUCTURE comprise : CMD001 cite ce total dans son message. */
 export function linesWithStructure(count: number): string {
   return withStructure(lines(count - STRUCTURE.split("\n").length + 1));

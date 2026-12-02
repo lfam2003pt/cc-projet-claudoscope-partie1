@@ -28,9 +28,11 @@ Workspace pnpm à deux paquets. La frontière est structurelle :
 
 ## Vérification
 
-- `pnpm verify` : les quatre commandes ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
+- `pnpm verify` : les quatre commandes ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit. Ses tests tournent avec `--update=none` : un snapshot absent fait échouer la vérification au lieu d'être écrit (`test/packages.test.ts` garde l'option).
 - Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
-- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- Nouveaux snapshots : `pnpm vitest run --update=new`, puis les relire dans le diff avant `pnpm verify`.
+- Snapshots existants : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- Fichiers de 4 Mio pour `MEM001` : `sizedFile` (`packages/cli/test/helpers.ts`), avec un délai explicite.
 - Une fixture du CLI qui ne teste pas `MEM003` passe par `withStructure` (`packages/cli/test/helpers.ts`), qui ajoute en fin de fichier les trois sections attendues.
 
 ## Invariants et leurs garde-fous
@@ -56,8 +58,6 @@ Les invariants de la section 5 du design doc sont vérifiés par la machine. Une
 5. Mettre à jour le tableau des règles du `README.md` et le design doc (sections 3.x et journal des révisions).
 
 Une règle qui cite du texte du fichier dans son message le fait passer par `printable` (`packages/core/src/printable.ts`) : un diagnostic tient sur une ligne, sans caractère de contrôle brut. Le secret se cherche avant, sur le texte brut.
-
-Travail en cours : les règles `MEM001` à `MEM003` (design doc, section 3.6) sont actives. Reste la phase 5 de `tranche-verticale.md` : enrichir leurs fixtures (cas limites, CRLF de bout en bout) et nommer les règles MEM dans les gates.
 
 ## Conventions
 

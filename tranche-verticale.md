@@ -101,11 +101,23 @@
 - **Snapshots :**
   - un snapshot ne se met à jour (`pnpm vitest run -u`) que si le changement de sortie est voulu.
 - **Déjà fait en phase 4 :** un cas de bout en bout par règle MEM, avec snapshots texte et JSON (exigé par `test/rules-coverage.test.ts`) ; la section de vérification du `CLAUDE.md` du dépôt, qui passe toutes les règles sous `--fail-on warn` ; le tableau des règles du `README.md`.
-- **Reste à faire :**
-  - enrichir les fixtures : cas sains et fautifs par règle MEM, CRLF de bout en bout, cas limites ;
-  - mettre à jour les gates 2 et 4 du design doc (section 6) pour y nommer les règles MEM.
-- **À trancher dans la spec :** la liste des fixtures par règle, cas limites compris.
+- **Tranché (2026-12-02, `plan-phase-5.md`) :**
+  - un cas sain de bout en bout par règle MEM, en plus du cas « healthy repository » ;
+  - CRLF de bout en bout pour les trois règles, et des cas limites (secret dans un titre, frontmatter, titres ignorés, contrôle bidirectionnel dans un import) ;
+  - les limites assumées sont figées par des tests : BOM pour `MEM001`, sections réparties et fichier qui ne fait qu'importer pour `MEM003` ;
+  - le vocabulaire de `MEM003` ne change pas, et `scan.test.ts` n'est pas découpé ;
+  - `pnpm verify` refuse d'écrire un snapshot (`--update=none`) ; on ajoute un snapshot avec `pnpm vitest run --update=new`, puis on le relit ;
+  - les gates 2 et 4 du design doc nomment les règles MEM.
 - **Fin de phase :** `pnpm verify` passe, avec zéro diagnostic sur le dépôt lui-même.
+
+## Bilan de la tranche
+
+Les cinq phases sont livrées. `claudoscope scan` lit les CLAUDE.md, les analyse, applique les règles `CMD`, `SEC` et `MEM`, et affiche un rapport texte ou JSON déterministe. Chaque règle MEM est prouvée de bout en bout sur des fixtures saines et fautives, CRLF compris, et le dépôt passe ses propres règles sous `--fail-on warn`.
+
+Restent hors de la tranche :
+
+- les limites assumées de `MEM003` : chaque fichier est jugé seul, et les imports ne sont pas suivis. Les lever demande de changer l'interface `Rule` ;
+- la preuve sous Linux, qui attend une CI (question 6 du design doc).
 
 ## Remarque sur l'ordre
 

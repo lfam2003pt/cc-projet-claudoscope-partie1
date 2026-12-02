@@ -1,8 +1,18 @@
+import { Buffer } from "node:buffer";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { EXIT_OK, EXIT_THRESHOLD, EXIT_USAGE } from "../src/main.js";
-import { createRepo, lines, linesWithStructure, runCli, withStructure } from "./helpers.js";
+import { createRepo, lines, linesWithStructure, runCli, sizedFile, withStructure } from "./helpers.js";
+
+/** Seuil de MEM001, issu de la doc : 4 Mio. */
+const MAX_BYTES = 4 * 1024 * 1024;
+
+/** Délai des cas qui analysent un fichier de 4 Mio. */
+const LARGE_FILE_TIMEOUT = 60_000;
+
+/** Sortie exacte d'un scan sans diagnostic sur un seul fichier. */
+const NO_PROBLEM = "0 problems (0 errors, 0 warnings) in 1 file\n";
 
 /*
  * Les fixtures qui ne testent pas MEM003 reçoivent `withStructure` : les trois sections qu'elle
@@ -129,10 +139,19 @@ describe("claudoscope scan (gate 2)", () => {
 
 interface JsonReport {
   readonly files: string[];
-  readonly findings: { readonly file: string; readonly line: number; readonly column: number; readonly ruleId: string }[];
+  readonly findings: {
+    readonly file: string;
+    readonly line: number;
+    readonly column: number;
+    readonly ruleId: string;
+    readonly message: string;
+  }[];
 }
 
 const parse = (stdout: string) => JSON.parse(stdout) as JsonReport;
+
+/** Diagnostics du rapport JSON réduits à leur règle et leur position. */
+const positions = (stdout: string) => parse(stdout).findings.map(({ ruleId, line, column }) => [ruleId, line, column]);
 
 describe("reading (phase 1)", () => {
   it("accepts a file argument", async () => {
@@ -249,10 +268,7 @@ describe("reading (phase 1)", () => {
 
 describe("MEM rules (phase 4)", () => {
   it("file over 4 MiB: MEM001, exit 0 by default and 1 under --fail-on warn", async () => {
-    // Un seul paragraphe d'une ligne : la taille dépasse 4 Mio sans déclencher CMD001.
-    const fixture = (size: number) => withStructure(`# Project\n\n${"x".repeat(size)}\n`);
-    const content = fixture(4 * 1024 * 1024 + 1 - fixture(0).length);
-    const root = createRepo({ "CLAUDE.md": content });
+    const root = createRepo({ "CLAUDE.md": sizedFile(MAX_BYTES + 1) });
 
     const text = await runCli(root, "scan");
     expect(text.code).toBe(EXIT_OK);
@@ -263,7 +279,7 @@ describe("MEM rules (phase 4)", () => {
 
     const json = await runCli(root, "scan", "--format", "json");
     expect(json.stdout).toMatchSnapshot("json");
-  }, 60_000);
+  }, LARGE_FILE_TIMEOUT);
 
   it("empty sections: MEM002, one line per finding, without raw control characters", async () => {
     // Caractère d'échappement assemblé à l'exécution : aucun caractère de contrôle brut dans le dépôt.
@@ -296,4 +312,191 @@ describe("MEM rules (phase 4)", () => {
     expect(json.code).toBe(EXIT_THRESHOLD);
     expect(json.stdout).toMatchSnapshot("json");
   });
+});
+
+describe("MEM rules: healthy fixtures (phase 5)", () => {
+  it(
+    "MEM001: exactly 4 MiB is accepted",
+    async () => {
+      const root = createRepo({ "CLAUDE.md": sizedFile(MAX_BYTES) });
+      const result = await runCli(root, "scan", "--fail-on", "warn");
+      expect(result.code).toBe(EXIT_OK);
+      expect(result.stdout).toBe(NO_PROBLEM);
+    },
+    LARGE_FILE_TIMEOUT,
+  );
+
+  it("MEM002: nested sections that all hold content", async () => {
+    const content = [
+      "---",
+      "title: x",
+      "---",
+      "# Project",
+      "",
+      "Intro.",
+      "",
+      "## Commands",
+      "",
+      "### Build",
+      "",
+      "- pnpm build",
+      "",
+      "## Architecture",
+      "",
+      "```text",
+      "core and cli",
+      "```",
+      "",
+      "## Testing",
+      "",
+      "<details>",
+      "pnpm verify",
+      "</details>",
+      "",
+      "> ## Not a section",
+      "",
+      "- ## Not a section either",
+      "",
+    ].join("\n");
+    const root = createRepo({ "CLAUDE.md": content });
+    const result = await runCli(root, "scan", "--fail-on", "warn");
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.stdout).toBe(NO_PROBLEM);
+  });
+
+  it("MEM003: the three sections in French, with accents", async () => {
+    const root = createRepo({
+      "CLAUDE.md": "# Projet\n\n## Commandes\n\n- pnpm build\n\n## Conception\n\n- cœur et CLI\n\n## Vérification\n\n- pnpm verify\n",
+    });
+    const result = await runCli(root, "scan", "--fail-on", "warn");
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.stdout).toBe(NO_PROBLEM);
+  });
+});
+
+describe("MEM rules: CRLF (phase 5)", () => {
+  it(
+    "MEM001: each CRLF line ending counts as two bytes on disk",
+    async () => {
+      const content = sizedFile(MAX_BYTES + 1, "\r\n");
+      // En LF, le même contenu passerait sous la limite.
+      expect(content.replaceAll("\r\n", "\n").length).toBeLessThan(MAX_BYTES);
+      const root = createRepo({ "CLAUDE.md": content });
+      const result = await runCli(root, "scan", "--format", "json");
+      expect(positions(result.stdout)).toEqual([["MEM001", 1, 1]]);
+      expect(parse(result.stdout).findings[0]?.message).toContain("4194305 bytes");
+    },
+    LARGE_FILE_TIMEOUT,
+  );
+
+  it("MEM002: reports an empty section at its line", async () => {
+    const root = createRepo({
+      "CLAUDE.md": withStructure("# Project\r\n\r\nIntro.\r\n\r\n## Empty\r\n\r\n## Notes\r\n\r\ntext\r\n"),
+    });
+    const result = await runCli(root, "scan", "--format", "json");
+    expect(positions(result.stdout)).toEqual([["MEM002", 5, 1]]);
+  });
+
+  it("MEM003: recognizes the headings, and reports a missing one at 1:1", async () => {
+    const healthy = createRepo({ "CLAUDE.md": withStructure("# Project\r\n\r\ntext\r\n") });
+    expect(positions((await runCli(healthy, "scan", "--format", "json")).stdout)).toEqual([]);
+
+    const faulty = createRepo({
+      "CLAUDE.md": "# Project\r\n\r\n## Commands\r\n\r\n- a\r\n\r\n## Architecture\r\n\r\n- b\r\n",
+    });
+    const result = await runCli(faulty, "scan", "--format", "json");
+    expect(positions(result.stdout)).toEqual([["MEM003", 1, 1]]);
+    expect(parse(result.stdout).findings[0]?.message).toContain("verification");
+  });
+});
+
+describe("MEM rules: edge cases (phase 5)", () => {
+  it("secret in a heading: MEM002 quotes '(redacted)' and the report never contains the value", async () => {
+    const secret = ["gh", "p_", "Ef3g".repeat(10)].join("");
+    const root = createRepo({ "CLAUDE.md": withStructure(`# Project\n\nIntro.\n\n## Token ${secret}\n`) });
+
+    const text = await runCli(root, "scan");
+    expect(text.code).toBe(EXIT_THRESHOLD);
+    expect(text.stdout).not.toContain(secret);
+    expect(text.stdout).toContain("Section '(redacted)' is empty");
+    expect(text.stdout).toMatchSnapshot("text");
+
+    const json = await runCli(root, "scan", "--format", "json");
+    expect(json.stdout).not.toContain(secret);
+    expect(positions(json.stdout)).toEqual([
+      ["MEM002", 5, 1],
+      ["SEC001", 5, 10],
+    ]);
+    expect(json.stdout).toMatchSnapshot("json");
+  });
+
+  it("frontmatter followed by an empty heading: only the real heading is reported", async () => {
+    const root = createRepo({ "CLAUDE.md": withStructure("---\ntitle: x\n---\n## Empty\n") });
+    const result = await runCli(root, "scan", "--format", "json");
+    expect(positions(result.stdout)).toEqual([["MEM002", 4, 1]]);
+  });
+
+  it("headings in a quote or a code block do not count for MEM003", async () => {
+    const root = createRepo({
+      "CLAUDE.md": "# Project\n\n## Architecture\n\n- core\n\n> ## Tests\n\n```\n## Commands\n```\n",
+    });
+    const result = await runCli(root, "scan", "--format", "json");
+    expect(parse(result.stdout).findings.map(({ ruleId, message }) => [ruleId, /about (\w+)/.exec(message)?.[1]])).toEqual([
+      ["MEM003", "commands"],
+      ["MEM003", "verification"],
+    ]);
+  });
+
+  it("bidirectional control in an import path: shown as \\u202E, never raw", async () => {
+    // Caractère assemblé à l'exécution : aucun contrôle bidirectionnel brut dans le dépôt.
+    const override = String.fromCharCode(0x202e);
+    const root = createRepo({ "CLAUDE.md": withStructure(`See @docs/${override}evil.md\n`) });
+    const result = await runCli(root, "scan");
+    expect(result.code).toBe(EXIT_THRESHOLD);
+    expect(result.stdout).not.toContain(override);
+    expect(result.stdout).toContain("Import '@docs/\\u202Eevil.md' targets 'docs/\\u202Eevil.md'");
+  });
+});
+
+describe("MEM rules: known limits (phase 5)", () => {
+  it("MEM003 judges each file alone: sections split between the two files are reported on each", async () => {
+    // Limite assumée (design doc, 3.6) : lever cette limite demande de changer l'interface `Rule`.
+    const root = createRepo({
+      "CLAUDE.md": "# Project\n\n## Commands\n\n- a\n\n## Architecture\n\n- b\n",
+      ".claude/CLAUDE.md": "# Shared\n\n## Testing\n\n- pnpm verify\n",
+    });
+    const result = await runCli(root, "scan", "--format", "json");
+    expect(result.code).toBe(EXIT_THRESHOLD);
+    expect(parse(result.stdout).findings.map(({ file, ruleId, message }) => [file, ruleId, /about (\w+)/.exec(message)?.[1]])).toEqual([
+      [".claude/CLAUDE.md", "MEM003", "commands"],
+      [".claude/CLAUDE.md", "MEM003", "architecture"],
+      ["CLAUDE.md", "MEM003", "verification"],
+    ]);
+  });
+
+  it("MEM003 does not follow imports: a CLAUDE.md that only imports its sections is reported", async () => {
+    // Limite assumée (design doc, 3.6) : le core ne lit pas les fichiers importés.
+    const root = createRepo({ "CLAUDE.md": "@docs/agent.md\n", "docs/agent.md": withStructure("# Agent\n") });
+    const result = await runCli(root, "scan", "--format", "json");
+    expect(result.code).toBe(EXIT_THRESHOLD);
+    expect(positions(result.stdout)).toEqual([
+      ["MEM003", 1, 1],
+      ["MEM003", 1, 1],
+      ["MEM003", 1, 1],
+    ]);
+  });
+
+  it(
+    "MEM001 measures the content without its BOM: a BOM alone does not cross the limit",
+    async () => {
+      // Limite assumée (design doc, 3.6) : le CLI retire le BOM avant l'analyse.
+      const content = `\uFEFF${sizedFile(MAX_BYTES)}`;
+      expect(Buffer.byteLength(content, "utf8")).toBe(MAX_BYTES + 3);
+      const root = createRepo({ "CLAUDE.md": content });
+      const result = await runCli(root, "scan", "--format", "json", "--fail-on", "warn");
+      expect(result.code).toBe(EXIT_OK);
+      expect(positions(result.stdout)).toEqual([]);
+    },
+    LARGE_FILE_TIMEOUT,
+  );
 });
