@@ -16,6 +16,9 @@ Chaque chemin est un dossier ou un fichier (le répertoire courant par défaut).
 | `CMD002` | Un import relatif `@chemin` dont la cible n'existe pas (hors code). Seuls les jetons qui ressemblent à un fichier comptent : `./…`, `../…` ou une extension (`@types/node` ou `@team` sont ignorés) | error |
 | `CMD003` | Une arborescence de fichiers recopiée (`├──`, `└──`) | warn |
 | `SEC001` | Un secret en clair d'un format connu ; le rapport ne recopie jamais la valeur | error |
+| `MEM001` | Un fichier de plus de 4 Mio, que Claude Code ne charge pas du tout | warn |
+| `MEM002` | Une section vide : un titre sans contenu jusqu'au prochain titre de même niveau ou supérieur | warn |
+| `MEM003` | Aucune section sur les commandes, l'architecture ou la vérification (titres reconnus en français et en anglais) ; un CLAUDE.md sans elles rend le code `1` par défaut | error |
 
 ## Structure
 

@@ -44,3 +44,19 @@ export async function runCli(cwd: string, ...argv: string[]) {
 export function lines(count: number): string {
   return Array.from({ length: count }, (_, index) => `line ${index + 1}`).join("\n") + "\n";
 }
+
+/** Choix des tests : les trois sections attendues par MEM003, chacune avec du contenu (pas de MEM002). */
+export const STRUCTURE = "\n## Commands\n\n- pnpm test\n\n## Architecture\n\n- core and cli\n\n## Testing\n\n- pnpm verify\n";
+
+/**
+ * Ajoute STRUCTURE à la fin du contenu, avec ses fins de ligne (LF ou CRLF). En fin de fichier,
+ * elle ne déplace aucun diagnostic des autres règles.
+ */
+export function withStructure(content: string): string {
+  return content + (content.includes("\r\n") ? STRUCTURE.replaceAll("\n", "\r\n") : STRUCTURE);
+}
+
+/** Fichier de `count` lignes en tout, STRUCTURE comprise : CMD001 cite ce total dans son message. */
+export function linesWithStructure(count: number): string {
+  return withStructure(lines(count - STRUCTURE.split("\n").length + 1));
+}

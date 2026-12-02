@@ -67,7 +67,7 @@
   - les trois citations viennent de la page *memory* ;
   - sévérités : `MEM001` warn, `MEM002` warn, `MEM003` error ;
   - `MEM003` reconnaît des mots entiers en français et en anglais, avec un diagnostic par catégorie manquante.
-- **Activation reportée à la phase 5 :** les règles sont dans `MEM_RULES`, hors de `RULES`, pour que les tests du CLI, les snapshots et le dogfooding ne changent qu'en phase 5.
+- **Activation :** écrites en phase 3 dans `MEM_RULES`, hors de `RULES`, les règles sont finalement activées en phase 4, pour prouver leur affichage par le vrai CLI.
 - **Fin de phase :** chaque règle a ses tests unitaires dans le core (`packages/core/test/<id>.test.ts`), et le contrat des règles accepte le préfixe `MEM`.
 
 ## Phase 4 : affichage côté CLI
@@ -83,7 +83,12 @@
 - **Reste à faire pour MEM :**
   - vérifier que les messages des diagnostics MEM sont en anglais, nomment le problème et restent lisibles dans les deux formats ;
   - ajouter des règles ne change pas la forme du JSON, donc `schemaVersion` reste à `1`.
-- **À trancher dans la spec :** le message de chaque règle MEM, et la position du diagnostic (ligne du titre fautif, ou ligne 1 pour une section absente ?).
+- **Tranché (2026-12-02, `plan-phase-4.md`) :**
+  - les règles MEM sont activées dès cette phase ; les fixtures des tests du CLI reçoivent en fin de fichier les trois sections attendues par `MEM003`, et les snapshots existants ne changent pas ;
+  - le texte cité est nettoyé dans les règles, par `printable` (sauts de ligne, caractères de contrôle, contrôles bidirectionnels) ;
+  - les exemples accentués des messages de `MEM003` sont gardés ;
+  - `MEM001` et `MEM003` signalent en 1:1, `MEM002` à la position du titre ;
+  - un cas de bout en bout par règle MEM, et une section de vérification dans le `CLAUDE.md` du dépôt.
 - **Fin de phase :** `claudoscope scan` affiche les diagnostics MEM en texte et en JSON, avec le bon code de sortie selon `--fail-on`.
 
 ## Phase 5 : fixtures, snapshots et dogfooding
@@ -94,12 +99,12 @@
   - des mini-dépôts générés dans le dossier temporaire par `createRepo` (`packages/cli/test/helpers.ts`), jamais un CLAUDE.md versionné dans un sous-dossier ;
   - au moins une fixture saine et une fixture fautive par règle, CRLF compris.
 - **Snapshots :**
-  - un cas de bout en bout par règle dans `packages/cli/test/scan.test.ts`, avec snapshot texte et JSON ; `test/rules-coverage.test.ts` l'exige ;
-  - si `CMD001` est retiré, mettre à jour les snapshots qui l'affichent ;
   - un snapshot ne se met à jour (`pnpm vitest run -u`) que si le changement de sortie est voulu.
-- **Dogfooding :** le `CLAUDE.md` du dépôt doit passer toutes les règles sous `--fail-on warn` (`test/dogfood.test.ts` et `pnpm verify`). Il n'a pas aujourd'hui de section intitulée « vérification » : selon la définition retenue pour `MEM003`, il faudra adapter la règle ou ce fichier.
-- **Documentation :** le tableau des règles du `README.md`, et les sections 3.6 et 9 du design doc.
-- **À trancher dans la spec :** la liste des fixtures par règle (cas limites compris), et le choix entre adapter `MEM003` ou le `CLAUDE.md` du dépôt.
+- **Déjà fait en phase 4 :** un cas de bout en bout par règle MEM, avec snapshots texte et JSON (exigé par `test/rules-coverage.test.ts`) ; la section de vérification du `CLAUDE.md` du dépôt, qui passe toutes les règles sous `--fail-on warn` ; le tableau des règles du `README.md`.
+- **Reste à faire :**
+  - enrichir les fixtures : cas sains et fautifs par règle MEM, CRLF de bout en bout, cas limites ;
+  - mettre à jour les gates 2 et 4 du design doc (section 6) pour y nommer les règles MEM.
+- **À trancher dans la spec :** la liste des fixtures par règle, cas limites compris.
 - **Fin de phase :** `pnpm verify` passe, avec zéro diagnostic sur le dépôt lui-même.
 
 ## Remarque sur l'ordre

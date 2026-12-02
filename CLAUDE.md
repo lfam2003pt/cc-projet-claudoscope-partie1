@@ -23,11 +23,15 @@ Workspace pnpm à deux paquets. La frontière est structurelle :
 - `pnpm typecheck`.
 - `pnpm test`.
 - `pnpm build`.
-- `pnpm verify` : les quatre ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
-- Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
-- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
 - Binaire compilé, après build : `node packages/cli/dist/index.js scan <path> --format json`.
 - Le dépôt vit sous OneDrive : Vitest tourne en `pool: "threads"` pour éviter les verrous EBUSY. Les preuves sur clone propre (gates 0 et 6, procédures dans le README) se font dans `$env:TEMP`, hors OneDrive.
+
+## Vérification
+
+- `pnpm verify` : les quatre commandes ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
+- Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
+- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- Une fixture du CLI qui ne teste pas `MEM003` passe par `withStructure` (`packages/cli/test/helpers.ts`), qui ajoute en fin de fichier les trois sections attendues.
 
 ## Invariants et leurs garde-fous
 
@@ -51,7 +55,9 @@ Les invariants de la section 5 du design doc sont vérifiés par la machine. Une
 4. `packages/core/test/rules.test.ts` n'accepte que les préfixes `CMD`, `SEC` et `MEM` : l'étendre pour un nouveau préfixe.
 5. Mettre à jour le tableau des règles du `README.md` et le design doc (sections 3.x et journal des révisions).
 
-Travail en cours : les règles `MEM001` à `MEM003` (design doc, section 3.6) sont écrites et testées, mais pas encore actives : elles sont dans `MEM_RULES`, hors de `RULES`. Leur activation, avec les tests du CLI, les snapshots et le dogfooding, est la phase 5 de `tranche-verticale.md`.
+Une règle qui cite du texte du fichier dans son message le fait passer par `printable` (`packages/core/src/printable.ts`) : un diagnostic tient sur une ligne, sans caractère de contrôle brut. Le secret se cherche avant, sur le texte brut.
+
+Travail en cours : les règles `MEM001` à `MEM003` (design doc, section 3.6) sont actives. Reste la phase 5 de `tranche-verticale.md` : enrichir leurs fixtures (cas limites, CRLF de bout en bout) et nommer les règles MEM dans les gates.
 
 ## Conventions
 

@@ -1,5 +1,6 @@
 import type { BlockKind, Heading } from "../markdown.js";
 import type { Finding, Rule } from "../model.js";
+import { printable } from "../printable.js";
 import { SECRET_FORMATS } from "./sec001.js";
 
 /**
@@ -15,11 +16,14 @@ export const CONTENT_BLOCKS: ReadonlySet<BlockKind> = new Set<BlockKind>([
   "html",
 ]);
 
-/** Texte cité dans le message. Invariant 7 : un titre qui contient un secret n'est jamais recopié. */
+/**
+ * Texte cité dans le message. Invariant 7 : un titre qui contient un secret n'est jamais recopié.
+ * Le secret est cherché dans le texte brut, avant `printable`, qui pourrait le rendre méconnaissable.
+ */
 function quotedTitle(heading: Heading): string {
   // `search` ignore l'état `lastIndex` des expressions globales de SECRET_FORMATS.
   if (SECRET_FORMATS.some((format) => heading.text.search(format.pattern) !== -1)) return "(redacted)";
-  return heading.text.trim() === "" ? "(untitled)" : heading.text;
+  return heading.text.trim() === "" ? "(untitled)" : printable(heading.text);
 }
 
 export const mem002: Rule = {

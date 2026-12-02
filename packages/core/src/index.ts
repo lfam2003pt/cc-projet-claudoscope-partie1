@@ -6,7 +6,8 @@ export type { Finding, Rule, RuleContext, RuleSource, ScanInput, Severity, Sourc
 export type { Block, BlockKind, Heading, HeadingDepth, ParsedFile, Position, Range } from "./markdown.js";
 export { parseFile } from "./markdown.js";
 export { findImports, type ImportKind, type ImportReference } from "./imports.js";
-export { MEM_RULES, RULES } from "./rules/index.js";
+export { printable } from "./printable.js";
+export { RULES } from "./rules/index.js";
 export { collectImportTargets, compareStrings, scan, sortFindings } from "./scan.js";
 export {
   formatJson,

@@ -64,6 +64,9 @@
 
 *Justification :* `--fail-on` laisse la CI choisir sa tolérance, sans code de sortie supplémentaire à connaître.
 
+- Aucune option ne baisse la sévérité d'une règle (pas de configuration en v1). Depuis l'activation des règles MEM (2026-12-02), `MEM003` est en `error` : un CLAUDE.md sans section de commandes, d'architecture ou de vérification rend le code `1` par défaut, sans `--fail-on warn`. C'est voulu.
+- Un message de diagnostic tient sur une ligne et ne contient aucun caractère de contrôle brut : le texte qu'une règle recopie du fichier passe par `printable` (voir 3.6).
+
 ### 3.2 Stack
 
 | Choix | Décision | Justification |
@@ -158,11 +161,18 @@ Décision du 2026-12-01 : un jeu de trois règles préfixées `MEM`. Décision d
 
 **Décisions d'implémentation (2026-12-02, phase 3 de `tranche-verticale.md`)** :
 
-- *Activation reportée* : les trois règles sont écrites et testées dans `MEM_RULES` (`packages/core/src/rules/index.ts`), hors de `RULES`. Les activer fait changer les tests du CLI, les snapshots, les codes de sortie (`MEM003` en `error`) et le dogfooding : c'est la phase 5.
+- *Activation* : les trois règles, écrites et testées en phase 3 hors de `RULES`, sont actives depuis la phase 4 (révisé le 2026-12-02). Les fixtures saines des tests du CLI contiennent les trois sections attendues par `MEM003`, ajoutées en fin de fichier pour que les positions des autres diagnostics ne bougent pas.
 - *MEM001* ne refait pas `CMD001` (plus de 200 lignes), sans quoi chaque long fichier serait signalé deux fois. Elle signale la seconde limite de la doc : au-delà de 4 Mio (`MAX_BYTES`, issu de la doc), le fichier est ignoré. La taille est celle du contenu en UTF-8, BOM retiré par le CLI.
 - *MEM002* : une section va jusqu'au prochain titre de même niveau ou supérieur, ses sous-sections comprises. Comptent comme contenu les blocs `paragraph`, `list`, `code`, `blockquote` et `html` (`CONTENT_BLOCKS`, choix du projet) ; un commentaire HTML seul, un séparateur ou une définition de lien n'en sont pas. Le message cite le texte du titre, sauf s'il contient un secret reconnu par `SEC001` : il est alors remplacé par `(redacted)` (invariant 7). Pour cette règle, `ParsedFile` expose les blocs de premier niveau (`blocks` : type et offset), hors titres et hors frontmatter.
 - *MEM003* : trois catégories, commandes, architecture et vérification, reconnues par mots entiers dans les titres de tout niveau, en français et en anglais (`SECTION_KEYWORDS`, choix du projet). La comparaison ignore la casse et les accents (`toLowerCase`, `normalize("NFD")`), jamais `toLocale*`. Un diagnostic par catégorie manquante, en ligne 1. Limites assumées : chaque fichier est jugé seul, et une section placée dans un fichier importé n'est pas vue.
 - *Architecture* : la catégorie vise les décisions d'architecture citées par la doc, pas une description de l'arborescence, que `/doctor` retire et que `CMD003` décourage déjà.
+
+**Décisions d'affichage (2026-12-02, phase 4 de `tranche-verticale.md`)** :
+
+- *Texte cité nettoyé dans les règles*, pas dans le formateur : `printable` (`packages/core/src/printable.ts`) remplace chaque suite de sauts de ligne et de tabulations par une espace, les autres caractères de contrôle (C0, DEL, C1) par `\xHH`, et les contrôles bidirectionnels par `\uHHHH`. Il s'applique au titre cité par `MEM002` (après la recherche de secret, faite sur le texte brut) et au jeton et à la cible cités par `CMD002`. *Sans lui, un titre setext sur deux lignes cassait le format texte, et un caractère d'échappement recopié pilotait le terminal.*
+- *Positions* : `MEM001` et `MEM003`, qui jugent le fichier entier, signalent en 1:1.
+- *Messages* : les exemples de `MEM003` restent accentués (`'Vérification'`) ; la sortie est en UTF-8.
+- *Format* : `SCHEMA_VERSION` reste à `1`, puisque la forme du JSON ne change pas.
 
 **Décisions de parsing (2026-12-02, phase 2 de `tranche-verticale.md`)** :
 
@@ -215,7 +225,7 @@ Décision du 2026-12-01 : un jeu de trois règles préfixées `MEM`. Décision d
 |---|---|---|
 | 0 | Création du dépôt | Sur un clone propre, sous Node 24 : `pnpm install`, le lint ESLint, le build et les tests passent. Node 24 est imposé par `devEngines` ; `pnpm install --frozen-lockfile` puis `pnpm verify` en donnent la preuve (procédure dans le README). |
 | 1 | Core minimal | Un test Vitest exécute `CMD001` sur un contenu en mémoire et produit le finding attendu. |
-| 2 | Tranche verticale | Sur les fixtures, `claudoscope scan` donne : sain → `0` ; CLAUDE.md de 201 lignes → `CMD001`, avec `0` par défaut et `1` sous `--fail-on warn` ; import cassé → `CMD002` et `1` ; import cassé dans un bloc de code → rien ; `./CLAUDE.md` et `./.claude/CLAUDE.md` présents → les deux sont analysés. Les snapshots texte et JSON sont stables. |
+| 2 | Tranche verticale | Sur les fixtures, `claudoscope scan` donne : sain → `0` ; CLAUDE.md de 201 lignes → `CMD001`, avec `0` par défaut et `1` sous `--fail-on warn` ; import cassé → `CMD002` et `1` ; import cassé dans un bloc de code → rien ; `./CLAUDE.md` et `./.claude/CLAUDE.md` présents → les deux sont analysés. Les fixtures qui ne testent pas `MEM003` contiennent les trois sections qu'elle attend. Les snapshots texte et JSON sont stables. |
 | 3 | Invariants | Un import de `fs` ajouté dans `packages/core` fait échouer ESLint, le typecheck et le test d'architecture (`test/barriers.test.ts` le prouve à chaque `pnpm test`). Le test échoue aussi si un paquet importe `child_process`. Un test échoue si une règle n'a pas de source, pas de fichier de tests ou pas de cas CLI. Deux exécutions donnent une sortie identique à l'octet près. |
 | 4 | Jeu de règles v1 | `CMD003` et `SEC001` passent sur leurs fixtures. Le snapshot de `SEC001` ne contient pas la valeur du secret. |
 | 5 | Dogfooding | claudoscope analyse son propre dépôt, même sous `--fail-on warn`. Depuis le 2026-12-02, le dépôt a de nouveau un CLAUDE.md : le scan l'analyse et rend le code `0`, sans diagnostic ni message sur stderr. `test/dogfood.test.ts` le rejoue à chaque `pnpm test`, et `pnpm verify` sur le binaire compilé. |
@@ -256,3 +266,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-02 | 3.1 | `scan` accepte plusieurs chemins, dossiers ou fichiers ; chemins du rapport relatifs au répertoire de travail ; erreurs de lecture reformulées (phase 1 de `tranche-verticale.md`). |
 | 2026-12-02 | 3.6 | Décisions de parsing : titres de premier niveau exposés par `ParsedFile`, frontmatter ignoré, contenu des sections reporté à `MEM002`, offsets corrigés en présence d'un BOM (phase 2). |
 | 2026-12-02 | 3.6, 7 | Question 7 tranchée (les règles MEM complètent les règles `CMD` et `SEC`) ; citations, sévérités et définitions de `MEM001` à `MEM003` ; blocs de premier niveau dans `ParsedFile` ; activation des règles reportée à la phase 5. |
+| 2026-12-02 | 3.1, 3.6, 6 | Règles MEM activées (phase 4) : code `1` par défaut sans les trois sections de `MEM003` ; texte cité nettoyé par `printable` dans `MEM002` et `CMD002` ; fixtures de la gate 2 complétées des trois sections. |

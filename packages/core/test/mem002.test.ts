@@ -81,6 +81,18 @@ describe("MEM002: empty section", () => {
     expect(run(`## Token ${fakeToken}\n`)[0]?.message).toContain("(redacted)");
   });
 
+  it("quotes a multi-line setext heading on one line", () => {
+    const [finding] = run("First line\nsecond line\n===\n");
+    expect(finding?.message).toBe(
+      "Section 'First line second line' is empty: add instructions under it or remove the heading.",
+    );
+  });
+
+  it("shows control characters of a heading in a visible form", () => {
+    const escape = String.fromCharCode(27);
+    expect(sections(`## Bad ${escape}[31mred\n`)).toEqual([[1, "Bad \\x1B[31mred"]]);
+  });
+
   it("gives positions with CRLF line endings", () => {
     expect(run("# A\r\ntext\r\n\r\n## B\r\n")).toMatchObject([{ line: 4, column: 1 }]);
   });
