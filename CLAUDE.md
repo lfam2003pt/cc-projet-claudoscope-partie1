@@ -59,3 +59,4 @@ Travail en cours : le jeu de règles `MEM001` à `MEM003` (design doc, section 3
 - Fixtures : mini-dépôts générés dans le dossier temporaire par `createRepo` (`packages/cli/test/helpers.ts`). Ne jamais versionner un CLAUDE.md dans un sous-dossier : Claude Code le chargerait comme contexte.
 - Faux secrets : toujours assemblés à l'exécution par morceaux, jamais une valeur au format d'un vrai jeton dans le dépôt.
 - Cibles : Windows et Linux. Le développement se fait sous Windows ; garder les tests CRLF et de casse exacte.
+- Permissions de l'agent : `.claude/settings.json`. Ne pas les élargir sans accord ; une édition des garde-fous (configs, tests d'architecture) demande confirmation.
