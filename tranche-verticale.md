@@ -33,17 +33,18 @@
 - **Entrée :** `{ path, content }`.
 - **Sortie :** un `ParsedFile`, qui expose ce que les règles consomment, et rien de plus.
 - **Existant :** `packages/core/src/markdown.ts` fournit déjà le nombre de lignes physiques (`lineCount`), les zones littérales (code, code inline, commentaires HTML) et la conversion d'un offset en ligne et colonne (`positionAt`). L'arbre Markdown est construit par `mdast-util-from-markdown`, puis abandonné.
-- **Reste à faire pour MEM :** conserver la liste des titres, dont `MEM002` et `MEM003` ont besoin : niveau, texte, position, et présence ou non de contenu avant le titre suivant.
+- **Reste à faire pour MEM :** conserver la liste des titres, dont `MEM002` et `MEM003` ont besoin : niveau, texte et position. Le contenu entre deux titres est reporté à la spec de `MEM002`.
 - **Contraintes :**
   - core pur (invariant 1) ;
   - une seule dépendance d'exécution ;
   - CRLF traité comme LF ;
   - un `#` dans un bloc de code n'est pas un titre ;
   - parsing minimaliste : on n'expose que ce qu'une règle utilise.
-- **À trancher dans la spec :**
-  - qu'est-ce qu'un « contenu » ? Un sous-titre seul, un commentaire HTML seul, un bloc de code seul comptent-ils ?
-  - Les titres soulignés (`===`, `---`) comptent-ils comme les titres `#` ?
-  - Que fait-on d'un éventuel frontmatter ?
+- **Tranché (2026-12-02, `plan-phase-2.md`) :**
+  - les titres soulignés (`===`, `---`) comptent comme les titres `#` ;
+  - seuls les titres de premier niveau comptent, pas ceux d'une citation ou d'une liste ;
+  - le frontmatter est ignoré ;
+  - qu'est-ce qu'un « contenu », et un sous-titre seul suffit-il : reporté à la spec de `MEM002`.
 - **Fin de phase :** des tests du core vérifient les titres extraits sur des contenus en mémoire, CRLF compris.
 
 ## Phase 3 : implémentation des règles (core)

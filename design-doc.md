@@ -164,6 +164,15 @@ Points à trancher à l'implémentation :
 - Les seuils qui ne viennent pas de la doc sont des constantes marquées « choix du projet » (invariant 4).
 - `packages/core/test/rules.test.ts` n'accepte aujourd'hui que les identifiants `CMD` et `SEC` : il faudra l'étendre au préfixe `MEM`.
 
+**Décisions de parsing (2026-12-02, phase 2 de `tranche-verticale.md`)** :
+
+- `ParsedFile` expose les titres (`headings` : niveau, texte brut, position), avec des types propres au core, jamais les types mdast. Les titres soulignés (`===`, `---`) comptent comme les titres `#`.
+- Seuls les titres de premier niveau du document comptent : un titre dans une citation ou un élément de liste n'est pas un titre de section (choix du projet).
+- Le frontmatter est ignoré (choix du projet) : une première ligne `---` fermée par une autre ligne `---`. Ses lignes ne produisent aucun titre ; les zones littérales et les imports n'en tiennent pas compte.
+- Le texte d'un titre est livré brut, sans normalisation : elle appartient à `MEM003`.
+- Ce qu'il y a entre deux titres, et le cas d'une section qui ne contient qu'un sous-titre, sont reportés à la spec de `MEM002`.
+- Un BOM en tête du contenu ne décale plus les offsets : le parseur le retire, `parseFile` corrige ses offsets d'autant.
+
 ## 4. Alternatives écartées
 
 | Alternative | Raison du rejet (trade-off) |
@@ -245,3 +254,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-01 | 3.1, 3.3, 6, 8 | Alignement sur le code : options `--help` et `--version` listées ; dépendance unique du core précisée ; gate 5 et verdict adaptés à la suppression du CLAUDE.md du dépôt. |
 | 2026-12-02 | 6, 8 | Le dépôt a de nouveau un CLAUDE.md : la gate 5 l'analyse sous `--fail-on warn` et attend zéro diagnostic. |
 | 2026-12-02 | 3.1 | `scan` accepte plusieurs chemins, dossiers ou fichiers ; chemins du rapport relatifs au répertoire de travail ; erreurs de lecture reformulées (phase 1 de `tranche-verticale.md`). |
+| 2026-12-02 | 3.6 | Décisions de parsing : titres de premier niveau exposés par `ParsedFile`, frontmatter ignoré, contenu des sections reporté à `MEM002`, offsets corrigés en présence d'un BOM (phase 2). |
