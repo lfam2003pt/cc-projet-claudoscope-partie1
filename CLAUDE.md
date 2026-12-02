@@ -1,20 +1,10 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+claudoscope est un linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1), sur le modèle d'ESLint.
 
-claudoscope est un linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1), sur le modèle d'ESLint : des règles codées, un rapport texte ou JSON, un code de sortie. `design-doc.md` (révision 1) fait foi : le relire avant tout changement d'architecture ou de règle. En cas de divergence avec ce fichier, il l'emporte.
+`design-doc.md` (révision 1) fait foi : le relire avant tout changement d'architecture ou de règle. En cas de divergence avec ce fichier, il l'emporte.
 
 Ce fichier est lui-même analysé par `pnpm verify` et `test/dogfood.test.ts`, sous `--fail-on warn`. Il doit donc rester sous 200 lignes, sans arborescence recopiée. Un chemin précédé d'une arobase doit exister ou être écrit entre backticks, sinon CMD002 le prend pour un import cassé.
-
-## Commandes
-
-- `pnpm install` : pnpm télécharge Node 24 (`devEngines`), quel que soit le Node du poste.
-- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- `pnpm verify` : les quatre ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
-- Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
-- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
-- Binaire compilé, après build : `node packages/cli/dist/index.js scan <path> --format json`.
-- Le dépôt vit sous OneDrive : Vitest tourne en `pool: "threads"` pour éviter les verrous EBUSY. Les preuves sur clone propre (gates 0 et 6, procédures dans le README) se font dans `$env:TEMP`, hors OneDrive.
 
 ## Architecture
 
@@ -25,6 +15,19 @@ Workspace pnpm à deux paquets. La frontière est structurelle :
 - `packages/cli/src/index.ts` est le seul fichier qui touche `process`. `run(argv, io)` reçoit son environnement en paramètre : les tests du CLI l'appellent directement, sans processus enfant.
 - La condition d'export `claudoscope-source` (dans `tsconfig.base.json`) et l'alias de `vitest.config.ts` font lire les sources du core au typecheck et aux tests, sans build préalable. Le build (`tsc -b`) passe par les références de projet vers `dist`.
 - `test/` à la racine contient les tests transverses : architecture (analyse d'AST par l'API TypeScript), barrières de la gate 3, dogfooding, manifestes et couverture des règles.
+
+## Commandes
+
+- `pnpm install` : pnpm télécharge Node 24 (`devEngines`), quel que soit le Node du poste.
+- `pnpm lint`.
+- `pnpm typecheck`.
+- `pnpm test`.
+- `pnpm build`.
+- `pnpm verify` : les quatre ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
+- Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
+- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- Binaire compilé, après build : `node packages/cli/dist/index.js scan <path> --format json`.
+- Le dépôt vit sous OneDrive : Vitest tourne en `pool: "threads"` pour éviter les verrous EBUSY. Les preuves sur clone propre (gates 0 et 6, procédures dans le README) se font dans `$env:TEMP`, hors OneDrive.
 
 ## Invariants et leurs garde-fous
 

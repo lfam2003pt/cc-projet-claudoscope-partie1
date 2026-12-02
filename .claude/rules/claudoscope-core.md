@@ -1,0 +1,4 @@
+---
+paths:
+  - "packages/core/**"
+---
