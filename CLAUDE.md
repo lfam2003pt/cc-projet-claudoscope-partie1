@@ -48,10 +48,10 @@ Les invariants de la section 5 du design doc sont vérifiés par la machine. Une
 1. Créer `packages/core/src/rules/<id>.ts` sur le modèle de `cmd001.ts`, puis l'enregistrer dans `packages/core/src/rules/index.ts`.
 2. Écrire `packages/core/test/<id>.test.ts`, avec au moins un cas sain et un cas fautif, CRLF compris.
 3. Ajouter un cas de bout en bout, avec snapshot, dans `packages/cli/test/scan.test.ts`. `test/rules-coverage.test.ts` exige ces deux fichiers.
-4. `packages/core/test/rules.test.ts` n'accepte que les préfixes `CMD` et `SEC` : l'étendre pour un nouveau préfixe (par exemple `MEM`).
+4. `packages/core/test/rules.test.ts` n'accepte que les préfixes `CMD`, `SEC` et `MEM` : l'étendre pour un nouveau préfixe.
 5. Mettre à jour le tableau des règles du `README.md` et le design doc (sections 3.x et journal des révisions).
 
-Travail en cours : le jeu de règles `MEM001` à `MEM003` (design doc, section 3.6). La question 7 (remplacer ou compléter les règles `CMD`) et les citations de `MEM002` et `MEM003` sont à trancher avant d'implémenter.
+Travail en cours : les règles `MEM001` à `MEM003` (design doc, section 3.6) sont écrites et testées, mais pas encore actives : elles sont dans `MEM_RULES`, hors de `RULES`. Leur activation, avec les tests du CLI, les snapshots et le dogfooding, est la phase 5 de `tranche-verticale.md`.
 
 ## Conventions
 

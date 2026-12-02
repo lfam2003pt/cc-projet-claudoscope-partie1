@@ -146,23 +146,23 @@ La tranche livre aussi les deux formats de rapport, `--fail-on` et les codes de 
 - *Parité ESLint et test* (révision 1) : ESLint interdit au core **tous** les modules Node intégrés (`builtinModules`), comme le test d'architecture, ainsi que `Math.random`, `crypto`, `Intl` et les méthodes `toLocale*` / `localeCompare` (invariant 5).
 - *Méta-tests* (révision 1) : `test/rules-coverage.test.ts` vérifie que chaque règle a son fichier `packages/core/test/<id>.test.ts` et un cas dans les tests du CLI (invariant 6) ; `packages/core/test/report.test.ts` fige la forme du JSON de `schemaVersion` 1 (invariant 8).
 
-### 3.6 Jeu de règles MEM (prévu, à préciser)
+### 3.6 Jeu de règles MEM
 
-Décision du 2026-12-01 : le premier jeu de règles est simplifié en trois règles préfixées `MEM`. Leur périmètre exact sera précisé à l'implémentation de chaque feature : détection, seuils, sévérité et citation.
+Décision du 2026-12-01 : un jeu de trois règles préfixées `MEM`. Décision du 2026-12-02 (question 7) : elles **complètent** les règles `CMD` et `SEC`, qui restent actives. Les citations ont été relevées le 2026-12-02 sur la page *memory* (`code.claude.com/docs/en/memory`).
 
 | ID | Ce qu'elle signale | Source | Sévérité |
 |---|---|---|---|
-| `MEM001` | Un fichier trop long | À relever. Point de départ : la cible de moins de 200 lignes de la doc *memory*, déjà utilisée par `CMD001` | À préciser |
-| `MEM002` | Une section vide : un titre sans contenu avant le titre suivant | À relever | À préciser |
-| `MEM003` | Une structure minimale absente : il manque une section sur les commandes, l'architecture ou la vérification | À relever | À préciser |
+| `MEM001` | Un fichier de plus de 4 Mio, que Claude Code ne charge pas du tout | *memory*, section « My CLAUDE.md is too large » : « Claude Code skips a file over 4 MiB. » | warn |
+| `MEM002` | Une section vide : un titre sans contenu jusqu'au prochain titre de même niveau ou supérieur | *memory*, section « Write effective instructions » : « Structure: group related instructions under markdown headers and bullets. » | warn |
+| `MEM003` | Une structure minimale absente : aucune section sur les commandes, l'architecture ou la vérification | *memory*, section « Set up a project CLAUDE.md » : « build and test commands, coding standards, architectural decisions, naming conventions, and common workflows » | error |
 
-Points à trancher à l'implémentation :
+**Décisions d'implémentation (2026-12-02, phase 3 de `tranche-verticale.md`)** :
 
-- *Articulation avec les règles existantes* : `CMD001` à `CMD003` et `SEC001` sont déjà implémentées, et `MEM001` recouvre `CMD001`. Il reste à décider si les règles MEM remplacent les règles existantes ou s'y ajoutent (question 7). Selon l'invariant 6, un identifiant retiré n'est jamais réutilisé.
-- *Source* (invariant 3) : `MEM002` et `MEM003` doivent chacune citer un passage de la doc officielle, sinon elles n'existent pas. La règle « section démesurée » a été écartée pour ce motif (section 4).
-- *MEM003* : il faut définir ce qui compte comme une section « commandes », « architecture » ou « vérification » (titres reconnus, langue), et si l'absence d'une seule de ces sections suffit à signaler.
-- Les seuils qui ne viennent pas de la doc sont des constantes marquées « choix du projet » (invariant 4).
-- `packages/core/test/rules.test.ts` n'accepte aujourd'hui que les identifiants `CMD` et `SEC` : il faudra l'étendre au préfixe `MEM`.
+- *Activation reportée* : les trois règles sont écrites et testées dans `MEM_RULES` (`packages/core/src/rules/index.ts`), hors de `RULES`. Les activer fait changer les tests du CLI, les snapshots, les codes de sortie (`MEM003` en `error`) et le dogfooding : c'est la phase 5.
+- *MEM001* ne refait pas `CMD001` (plus de 200 lignes), sans quoi chaque long fichier serait signalé deux fois. Elle signale la seconde limite de la doc : au-delà de 4 Mio (`MAX_BYTES`, issu de la doc), le fichier est ignoré. La taille est celle du contenu en UTF-8, BOM retiré par le CLI.
+- *MEM002* : une section va jusqu'au prochain titre de même niveau ou supérieur, ses sous-sections comprises. Comptent comme contenu les blocs `paragraph`, `list`, `code`, `blockquote` et `html` (`CONTENT_BLOCKS`, choix du projet) ; un commentaire HTML seul, un séparateur ou une définition de lien n'en sont pas. Le message cite le texte du titre, sauf s'il contient un secret reconnu par `SEC001` : il est alors remplacé par `(redacted)` (invariant 7). Pour cette règle, `ParsedFile` expose les blocs de premier niveau (`blocks` : type et offset), hors titres et hors frontmatter.
+- *MEM003* : trois catégories, commandes, architecture et vérification, reconnues par mots entiers dans les titres de tout niveau, en français et en anglais (`SECTION_KEYWORDS`, choix du projet). La comparaison ignore la casse et les accents (`toLowerCase`, `normalize("NFD")`), jamais `toLocale*`. Un diagnostic par catégorie manquante, en ligne 1. Limites assumées : chaque fichier est jugé seul, et une section placée dans un fichier importé n'est pas vue.
+- *Architecture* : la catégorie vise les décisions d'architecture citées par la doc, pas une description de l'arborescence, que `/doctor` retire et que `CMD003` décourage déjà.
 
 **Décisions de parsing (2026-12-02, phase 2 de `tranche-verticale.md`)** :
 
@@ -229,7 +229,7 @@ Points à trancher à l'implémentation :
 4. Qui revérifie les citations quand la doc change, et à quel moment ?
 5. Reporté : l'ordre d'extension après la v1 (`.claude/rules`, `settings.json`, `.mcp.json`, `CLAUDE.local.md`, sous-dossiers) et le suivi récursif des imports.
 6. En attente : une CI (matrice Ubuntu et Windows sous Node 24, avec le pack de la gate 6). D'ici là, les gates sont prouvées en local par `pnpm verify` et les procédures du README.
-7. Les règles `MEM001` à `MEM003` (section 3.6) remplacent-elles les règles `CMD` et `SEC` déjà implémentées, ou s'y ajoutent-elles ? Quel passage de la doc appuie `MEM002` et `MEM003` ? Ces deux points seront tranchés à l'implémentation de chaque règle.
+7. ~~Les règles `MEM001` à `MEM003` remplacent-elles les règles `CMD` et `SEC` ? Quel passage de la doc appuie `MEM002` et `MEM003` ?~~ Tranché le 2026-12-02 : elles les complètent, et les trois citations viennent de la page *memory* (voir 3.6).
 
 ## 8. Verdict final
 
@@ -255,3 +255,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-02 | 6, 8 | Le dépôt a de nouveau un CLAUDE.md : la gate 5 l'analyse sous `--fail-on warn` et attend zéro diagnostic. |
 | 2026-12-02 | 3.1 | `scan` accepte plusieurs chemins, dossiers ou fichiers ; chemins du rapport relatifs au répertoire de travail ; erreurs de lecture reformulées (phase 1 de `tranche-verticale.md`). |
 | 2026-12-02 | 3.6 | Décisions de parsing : titres de premier niveau exposés par `ParsedFile`, frontmatter ignoré, contenu des sections reporté à `MEM002`, offsets corrigés en présence d'un BOM (phase 2). |
+| 2026-12-02 | 3.6, 7 | Question 7 tranchée (les règles MEM complètent les règles `CMD` et `SEC`) ; citations, sévérités et définitions de `MEM001` à `MEM003` ; blocs de premier niveau dans `ParsedFile` ; activation des règles reportée à la phase 5. |

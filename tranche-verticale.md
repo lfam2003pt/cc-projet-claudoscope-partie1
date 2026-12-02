@@ -62,11 +62,12 @@
   - un seuil qui ne vient pas de la doc est une constante marquée « choix du projet » (invariant 4) ;
   - un identifiant n'est jamais réutilisé (invariant 6) ;
   - chaque règle a un cas sain et un cas fautif, CRLF compris.
-- **À trancher dans la spec :**
-  - les règles MEM remplacent-elles les règles `CMD` et `SEC`, ou s'y ajoutent-elles (question 7 du design doc) ? `MEM001` recouvre `CMD001` ;
-  - quel passage de la doc appuie `MEM002` et `MEM003` ?
-  - Quelle sévérité pour chaque règle ?
-  - Pour `MEM003` : quels titres sont reconnus, et dans quelle langue (français, anglais) ? L'absence d'une seule section suffit-elle ?
+- **Tranché (2026-12-02, `plan-phase-3.md`) :**
+  - les règles MEM complètent les règles `CMD` et `SEC` ; `MEM001` signale donc la limite de 4 Mio plutôt que de refaire `CMD001` ;
+  - les trois citations viennent de la page *memory* ;
+  - sévérités : `MEM001` warn, `MEM002` warn, `MEM003` error ;
+  - `MEM003` reconnaît des mots entiers en français et en anglais, avec un diagnostic par catégorie manquante.
+- **Activation reportée à la phase 5 :** les règles sont dans `MEM_RULES`, hors de `RULES`, pour que les tests du CLI, les snapshots et le dogfooding ne changent qu'en phase 5.
 - **Fin de phase :** chaque règle a ses tests unitaires dans le core (`packages/core/test/<id>.test.ts`), et le contrat des règles accepte le préfixe `MEM`.
 
 ## Phase 4 : affichage côté CLI

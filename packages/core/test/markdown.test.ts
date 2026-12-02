@@ -108,3 +108,48 @@ describe("parseFile: BOM", () => {
     expect(parse("`x`").literalRanges).toEqual([{ start: 0, end: 3 }]);
   });
 });
+
+describe("parseFile: blocks (phase 3)", () => {
+  const kinds = (content: string) => parse(content).blocks.map((block) => block.kind);
+
+  it("lists top-level blocks other than headings, in order, with their offsets", () => {
+    expect(parse("# T\n\ntext\n\n- item\n").blocks).toEqual([
+      { kind: "paragraph", offset: 5 },
+      { kind: "list", offset: 11 },
+    ]);
+  });
+
+  it("gives each kind of block", () => {
+    const content = [
+      "para",
+      "",
+      "```",
+      "code",
+      "```",
+      "",
+      "> quote",
+      "",
+      "<details>x</details>",
+      "",
+      "<!-- note -->",
+      "",
+      "***",
+      "",
+      "[docs]: https://example.com",
+      "",
+    ].join("\n");
+    expect(kinds(content)).toEqual(["paragraph", "code", "blockquote", "html", "comment", "thematicBreak", "definition"]);
+  });
+
+  it("does not list blocks nested in a quote or a list", () => {
+    expect(kinds("> # Quote\n> text\n\n- a\n  - b\n")).toEqual(["blockquote", "list"]);
+  });
+
+  it("excludes the frontmatter", () => {
+    expect(kinds("---\npaths: x\nmore: y\n---\n# T\ntext\n")).toEqual(["paragraph"]);
+  });
+
+  it("keeps block offsets relative to the content received after a BOM", () => {
+    expect(parse("﻿# T\n\ntext\n").blocks).toEqual([{ kind: "paragraph", offset: 6 }]);
+  });
+});

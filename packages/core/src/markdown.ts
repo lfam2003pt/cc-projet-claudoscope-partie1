@@ -1,4 +1,4 @@
-import type { Nodes, Root } from "mdast";
+import type { Nodes, Root, RootContent } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { SourceFile } from "./model.js";
 
@@ -30,6 +30,19 @@ export interface Heading {
   readonly column: number;
 }
 
+/**
+ * Type d'un bloc de premier niveau. Sans extension du parseur (pas de GFM), mdast ne
+ * produit à ce niveau que ces blocs, plus les titres.
+ */
+export type BlockKind = "paragraph" | "list" | "code" | "blockquote" | "html" | "comment" | "thematicBreak" | "definition";
+
+/** Bloc de premier niveau autre qu'un titre : un fait, sans jugement sur son contenu. */
+export interface Block {
+  readonly kind: BlockKind;
+  /** Offset du début du bloc dans le contenu reçu. */
+  readonly offset: number;
+}
+
 export interface ParsedFile {
   readonly path: string;
   readonly content: string;
@@ -42,6 +55,8 @@ export interface ParsedFile {
   readonly literalRanges: readonly Range[];
   /** Titres de premier niveau du document, dans l'ordre, hors frontmatter. */
   readonly headings: readonly Heading[];
+  /** Blocs de premier niveau autres que les titres, dans l'ordre, hors frontmatter. */
+  readonly blocks: readonly Block[];
   positionAt(offset: number): Position;
 }
 
@@ -57,14 +72,16 @@ export function parseFile(file: SourceFile): ParsedFile {
   // Le parseur retire un BOM initial : ses offsets sont alors décalés d'un caractère
   // par rapport au contenu reçu.
   const shift = content.startsWith(BOM) ? 1 : 0;
-  // Un seul parsing par fichier : l'arbre sert aux zones littérales et aux titres.
+  // Un seul parsing par fichier : l'arbre sert aux zones littérales, aux titres et aux blocs.
   const tree = fromMarkdown(content);
+  const { headings, blocks } = collectStructure(tree, shift, frontmatterEnd(content, lineStarts, shift), position);
   return {
     path: file.path,
     content,
     lineCount: countLines(content, lineStarts),
     literalRanges: collectLiteralRanges(tree, shift),
-    headings: collectHeadings(tree, shift, frontmatterEnd(content, lineStarts, shift), position),
+    headings,
+    blocks,
     positionAt: position,
   };
 }
@@ -123,11 +140,15 @@ function frontmatterEnd(content: string, lineStarts: readonly number[], shift: n
   return 0;
 }
 
+function isHtmlComment(node: Nodes): boolean {
+  return node.type === "html" && node.value.trimStart().startsWith("<!--");
+}
+
 function isLiteral(node: Nodes): boolean {
   if (node.type === "code" || node.type === "inlineCode") return true;
   // Choix du projet : la doc retire les commentaires HTML avant l'injection,
   // un import placé dans un commentaire n'a donc aucun effet.
-  return node.type === "html" && node.value.trimStart().startsWith("<!--");
+  return isHtmlComment(node);
 }
 
 function collectLiteralRanges(tree: Root, shift: number): Range[] {
@@ -147,27 +168,50 @@ function collectLiteralRanges(tree: Root, shift: number): Range[] {
   return ranges;
 }
 
+/** Type de bloc d'un enfant de la racine, ou `undefined` pour un nœud qui n'en est pas un. */
+function blockKind(node: RootContent): BlockKind | undefined {
+  switch (node.type) {
+    case "paragraph":
+    case "list":
+    case "code":
+    case "blockquote":
+    case "thematicBreak":
+    case "definition":
+      return node.type;
+    case "html":
+      return isHtmlComment(node) ? "comment" : "html";
+    default:
+      // Titres traités à part ; les autres types n'apparaissent qu'avec des extensions.
+      return undefined;
+  }
+}
+
 /**
- * Choix du projet : seuls les titres enfants directs de la racine sont des titres de
- * section. Un titre dans une citation ou un élément de liste est ignoré, comme ceux
- * que le parseur voit dans un frontmatter.
+ * Titres et blocs de premier niveau, hors frontmatter. Choix du projet : seuls les titres
+ * enfants directs de la racine sont des titres de section. Un titre dans une citation ou
+ * un élément de liste est ignoré ; la citation ou la liste reste un bloc.
  */
-function collectHeadings(
+function collectStructure(
   tree: Root,
   shift: number,
   frontmatterEndOffset: number,
   position: (offset: number) => Position,
-): Heading[] {
+): { headings: Heading[]; blocks: Block[] } {
   const headings: Heading[] = [];
+  const blocks: Block[] = [];
   for (const node of tree.children) {
-    if (node.type !== "heading") continue;
     const start = node.position?.start.offset;
     if (start === undefined) continue;
     const offset = start + shift;
     if (offset < frontmatterEndOffset) continue;
-    headings.push({ depth: node.depth, text: headingText(node), offset, ...position(offset) });
+    if (node.type === "heading") {
+      headings.push({ depth: node.depth, text: headingText(node), offset, ...position(offset) });
+      continue;
+    }
+    const kind = blockKind(node);
+    if (kind !== undefined) blocks.push({ kind, offset });
   }
-  return headings;
+  return { headings, blocks };
 }
 
 /**

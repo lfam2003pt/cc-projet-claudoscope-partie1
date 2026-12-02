@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { RULES } from "../src/index.js";
+import { MEM_RULES, RULES } from "../src/index.js";
+
+/** Règles actives et règles MEM pas encore actives : le contrat vaut pour toutes. */
+const ALL_RULES = [...RULES, ...MEM_RULES];
 
 describe("rule contract (invariants 3 and 6)", () => {
   it("gives every rule a unique stable id", () => {
-    const ids = RULES.map((rule) => rule.id);
+    const ids = ALL_RULES.map((rule) => rule.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id).toMatch(/^(CMD|SEC)\d{3}$/);
+    for (const id of ids) expect(id).toMatch(/^(CMD|SEC|MEM)\d{3}$/);
   });
 
-  it.each(RULES.map((rule) => [rule.id, rule] as const))("%s has docs and a source", (_id, rule) => {
+  it("keeps the MEM rules out of the active rules until phase 5", () => {
+    expect(RULES.some((rule) => rule.id.startsWith("MEM"))).toBe(false);
+  });
+
+  it.each(ALL_RULES.map((rule) => [rule.id, rule] as const))("%s has docs and a source", (_id, rule) => {
     expect(rule.docs.trim()).not.toBe("");
     if (rule.source.kind === "doc") {
       expect(rule.source.url).toMatch(/^https:\/\/code\.claude\.com\/docs\//);
