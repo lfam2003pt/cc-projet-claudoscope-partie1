@@ -1,14 +1,14 @@
 # claudoscope
 
-Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1). Voir [design-doc-1.md](design-doc-1.md), qui fait foi ([design-doc.md](design-doc.md) est la version d'origine).
+Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1). Voir [design-doc.md](design-doc.md).
 
 ## Usage
 
 ```sh
-claudoscope scan [path] [--format text|json] [--fail-on error|warn]
+claudoscope scan [path...] [--format text|json] [--fail-on error|warn]
 ```
 
-Analyse `./CLAUDE.md` et `./.claude/CLAUDE.md` s'ils existent. Codes de sortie : `0` aucun diagnostic n'atteint le seuil, `1` au moins un l'atteint, `2` erreur d'usage ou d'exécution.
+Chaque chemin est un dossier ou un fichier (le répertoire courant par défaut). Dans un dossier, analyse `CLAUDE.md` et `.claude/CLAUDE.md` s'ils existent ; un fichier passé est analysé quel que soit son nom. Codes de sortie : `0` aucun diagnostic n'atteint le seuil, `1` au moins un l'atteint, `2` erreur d'usage ou d'exécution.
 
 | Règle | Signale | Sévérité |
 |---|---|---|
@@ -16,6 +16,9 @@ Analyse `./CLAUDE.md` et `./.claude/CLAUDE.md` s'ils existent. Codes de sortie :
 | `CMD002` | Un import relatif `@chemin` dont la cible n'existe pas (hors code). Seuls les jetons qui ressemblent à un fichier comptent : `./…`, `../…` ou une extension (`@types/node` ou `@team` sont ignorés) | error |
 | `CMD003` | Une arborescence de fichiers recopiée (`├──`, `└──`) | warn |
 | `SEC001` | Un secret en clair d'un format connu ; le rapport ne recopie jamais la valeur | error |
+| `MEM001` | Un fichier de plus de 4 Mio, que Claude Code ne charge pas du tout | warn |
+| `MEM002` | Une section vide : un titre sans contenu jusqu'au prochain titre de même niveau ou supérieur | warn |
+| `MEM003` | Aucune section sur les commandes, l'architecture ou la vérification (titres reconnus en français et en anglais) ; un CLAUDE.md sans elles rend le code `1` par défaut | error |
 
 ## Structure
 

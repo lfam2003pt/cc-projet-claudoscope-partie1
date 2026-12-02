@@ -5,6 +5,7 @@ interface Manifest {
   readonly name: string;
   readonly version: string;
   readonly dependencies?: Readonly<Record<string, string>>;
+  readonly scripts?: Readonly<Record<string, string>>;
 }
 
 function manifest(relativePath: string): Manifest {
@@ -27,5 +28,15 @@ describe("package manifests (gate 6)", () => {
 
   it("keeps a single runtime dependency in the core (invariant 9)", () => {
     expect(Object.keys(core.dependencies ?? {})).toEqual(["mdast-util-from-markdown"]);
+  });
+});
+
+describe("workspace scripts (gate 2)", () => {
+  it("never writes a snapshot during pnpm verify: a missing snapshot fails instead", () => {
+    // Sans `--update=none`, Vitest écrit sans rien dire les snapshots absents, et un cas
+    // ajouté sans relecture passe au vert.
+    const verify = manifest("../package.json").scripts?.verify ?? "";
+    expect(verify).toContain("vitest run --update=none");
+    expect(verify).not.toMatch(/pnpm test\b/);
   });
 });

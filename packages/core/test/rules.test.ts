@@ -5,7 +5,7 @@ describe("rule contract (invariants 3 and 6)", () => {
   it("gives every rule a unique stable id", () => {
     const ids = RULES.map((rule) => rule.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id).toMatch(/^(CMD|SEC)\d{3}$/);
+    for (const id of ids) expect(id).toMatch(/^(CMD|SEC|MEM)\d{3}$/);
   });
 
   it.each(RULES.map((rule) => [rule.id, rule] as const))("%s has docs and a source", (_id, rule) => {

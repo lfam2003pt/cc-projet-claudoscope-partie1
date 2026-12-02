@@ -19,7 +19,7 @@
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.json",
     "test": "vitest run",
     "build": "pnpm -r build",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && node packages/cli/dist/index.js scan . --fail-on warn",
+    "verify": "pnpm lint && pnpm typecheck && vitest run --update=none && pnpm build && node packages/cli/dist/index.js scan . --fail-on warn",
     "claudoscope": "node packages/cli/dist/index.js scan"
   },
   "devDependencies": {

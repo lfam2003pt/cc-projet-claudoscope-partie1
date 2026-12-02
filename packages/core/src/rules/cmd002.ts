@@ -1,5 +1,6 @@
 import { findImports, TRAILING_PUNCTUATION } from "../imports.js";
 import type { Rule } from "../model.js";
+import { printable } from "../printable.js";
 
 /** Indice ajouté quand le chemin se termine par une ponctuation, qui en fait partie. */
 function punctuationHint(path: string): string {
@@ -30,7 +31,7 @@ export const cmd002: Rule = {
           column,
           ruleId: cmd002.id,
           severity: cmd002.severity,
-          message: `Import '@${reference.token}' targets '${reference.target}', which does not exist${punctuationHint(reference.path)}.`,
+          message: `Import '@${printable(reference.token)}' targets '${printable(reference.target)}', which does not exist${punctuationHint(reference.path)}.`,
         },
       ];
     });

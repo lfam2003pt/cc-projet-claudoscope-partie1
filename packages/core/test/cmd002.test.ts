@@ -77,6 +77,12 @@ describe("CMD002: relative import to a missing file", () => {
     );
   });
 
+  it("shows control characters of the path in a visible form", () => {
+    const escape = String.fromCharCode(27);
+    const [finding] = cmd002([root(`@docs/${escape}[31mred.md\n`)]);
+    expect(finding?.message).toBe("Import '@docs/\\x1B[31mred.md' targets 'docs/\\x1B[31mred.md', which does not exist.");
+  });
+
   it("reports columns correctly with CRLF line endings", () => {
     const [finding] = cmd002([root("first\r\nsecond @missing.md\r\n")]);
     expect(finding).toMatchObject({ line: 2, column: 8 });

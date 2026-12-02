@@ -1,48 +1,68 @@
-# claudoscope
+# CLAUDE.md
 
-Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1), sur le modèle d'ESLint : des règles codées, un rapport, un code de sortie. Les décisions et leurs justifications sont dans `design-doc-1.md`, qui fait foi (`design-doc.md` est la version d'origine, figée). Le relire avant tout changement d'architecture ; en cas de divergence avec ce fichier, il l'emporte.
+claudoscope est un linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAUDE.md` en v1), sur le modèle d'ESLint.
 
-Ce fichier est lui-même analysé par `pnpm verify` et par `test/dogfood.test.ts` : il doit rester sous 200 lignes, sans arborescence recopiée, et un chemin de fichier précédé d'une arobase doit exister ou être entre backticks, sinon CMD002 le prend pour un import cassé.
+`design-doc.md` (révision 1) fait foi : le relire avant tout changement d'architecture ou de règle. En cas de divergence avec ce fichier, il l'emporte.
+
+Ce fichier est lui-même analysé par `pnpm verify` et `test/dogfood.test.ts`, sous `--fail-on warn`. Il doit donc rester sous 200 lignes, sans arborescence recopiée. Un chemin précédé d'une arobase doit exister ou être écrit entre backticks, sinon CMD002 le prend pour un import cassé.
+
+## Architecture
+
+Workspace pnpm à deux paquets. La frontière est structurelle :
+
+- `packages/core` (`@claudoscope/core`) : cœur pur. `scan(ScanInput)` reçoit `{ files: { path, content }[], existingPaths }` en mémoire et retourne des `Finding[]` triés. `formatText` et `formatJson` les rendent. Sa seule dépendance d'exécution est `mdast-util-from-markdown`, qui sert à repérer les zones littérales (code, code inline, commentaires HTML) où les imports sont ignorés, et les titres de premier niveau hors frontmatter (`ParsedFile.headings`).
+- `packages/cli` (`claudoscope`, porte le `bin`) : prend les fichiers passés en argument et découvre `CLAUDE.md` et `.claude/CLAUDE.md` dans les dossiers passés, les lit, puis appelle `collectImportTargets` du core pour savoir quelles cibles tester sur le disque. Il ne garde que celles qui existent **avec la casse exacte** depuis le dossier du fichier importateur (`fileExistsExactCase`), les passe dans `existingPaths`, puis appelle `scan`. Le core ne touche donc jamais le disque, et le résultat est identique sous Windows et sous Linux.
+- `packages/cli/src/index.ts` est le seul fichier qui touche `process`. `run(argv, io)` reçoit son environnement en paramètre : les tests du CLI l'appellent directement, sans processus enfant.
+- La condition d'export `claudoscope-source` (dans `tsconfig.base.json`) et l'alias de `vitest.config.ts` font lire les sources du core au typecheck et aux tests, sans build préalable. Le build (`tsc -b`) passe par les références de projet vers `dist`.
+- `test/` à la racine contient les tests transverses : architecture (analyse d'AST par l'API TypeScript), barrières de la gate 3, dogfooding, manifestes et couverture des règles.
 
 ## Commandes
 
-- `pnpm install` : pnpm fournit Node 24 (`devEngines`), quel que soit le Node du poste.
-- `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
-- `pnpm verify` : les quatre ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit.
-- `pnpm vitest run packages/core/test/cmd002.test.ts` : un seul fichier de test.
-- Snapshots : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- `pnpm install` : pnpm télécharge Node 24 (`devEngines`), quel que soit le Node du poste.
+- `pnpm lint`.
+- `pnpm typecheck`.
+- `pnpm test`.
+- `pnpm build`.
+- Binaire compilé, après build : `node packages/cli/dist/index.js scan <path> --format json`.
+- Le dépôt vit sous OneDrive : Vitest tourne en `pool: "threads"` pour éviter les verrous EBUSY. Les preuves sur clone propre (gates 0 et 6, procédures dans le README) se font dans `$env:TEMP`, hors OneDrive.
 
-## Frontières
+## Vérification
 
-- `packages/core` (`@claudoscope/core`) : cœur pur. Reçoit un `ScanInput` en mémoire (`files`, `existingPaths`), retourne des `Finding[]` et les rend en texte ou JSON. Une seule dépendance d'exécution : `mdast-util-from-markdown`.
-- `packages/cli` (`claudoscope`, porte le `bin`) : découvre et lit les fichiers, vérifie l'existence des cibles d'import (casse exacte), appelle le core, écrit la sortie, fixe le code de sortie. `src/index.ts` est le seul fichier qui touche `process` ; `run(argv, io)` reçoit son environnement en paramètre.
-- Les tests de la racine (`test/`) vérifient l'architecture, le dogfooding et les manifestes.
+- `pnpm verify` : les quatre commandes ci-dessus, puis le scan du dépôt lui-même avec `--fail-on warn`. À lancer avant chaque commit. Ses tests tournent avec `--update=none` : un snapshot absent fait échouer la vérification au lieu d'être écrit (`test/packages.test.ts` garde l'option).
+- Un seul fichier de test : `pnpm vitest run packages/core/test/cmd002.test.ts`. Par nom : `pnpm vitest run -t "CMD002"`.
+- Nouveaux snapshots : `pnpm vitest run --update=new`, puis les relire dans le diff avant `pnpm verify`.
+- Snapshots existants : `pnpm vitest run -u`, uniquement si le changement de sortie est voulu.
+- Fichiers de 4 Mio pour `MEM001` : `sizedFile` (`packages/cli/test/helpers.ts`), avec un délai explicite.
+- Une fixture du CLI qui ne teste pas `MEM003` passe par `withStructure` (`packages/cli/test/helpers.ts`), qui ajoute en fin de fichier les trois sections attendues.
 
-## Invariants (design-doc-1, section 5)
+## Invariants et leurs garde-fous
 
-1. Le core ne fait aucune entrée/sortie : ni `fs`, ni `process`, ni réseau, ni horloge. ESLint, `"types": []` et `test/architecture.test.ts` le vérifient ; `test/barriers.test.ts` prouve que les trois barrières mordent.
-2. L'outil ne modifie jamais les fichiers analysés : aucune API d'écriture dans `packages/*/src`, et aucun `child_process` nulle part (ESLint l'interdit aussi dans les tests et les scripts).
-3. Chaque règle cite la doc officielle (URL, section, citation, date de relevé), ou porte une justification de sécurité écrite.
-4. Un seuil vient de la doc ; sinon, c'est une constante commentée « choix du projet ».
-5. Déterminisme : sortie triée sans dépendre de la locale (`compareStrings`), chemins avec `/`, aucune dépendance à l'environnement. Dans le core : ni `Math.random`, ni `Intl`, ni `localeCompare` / `toLocale*` (ESLint et test d'architecture).
-6. Une règle a un identifiant stable jamais réutilisé, une sévérité, une ligne de doc, et des tests sain et fautif (`test/rules-coverage.test.ts` exige le fichier de tests et le cas CLI).
-7. Le rapport ne recopie jamais la valeur d'un secret.
-8. Tout changement incompatible du JSON incrémente `SCHEMA_VERSION` (`packages/core/src/report.ts`), puis le test de forme de `packages/core/test/report.test.ts`.
-9. Les surfaces dépendent du core, jamais l'inverse. Toute dépendance d'exécution ajoutée est justifiée par écrit dans `design-doc-1.md`.
-10. Le code passe ESLint sans erreur ; toute désactivation de règle est justifiée en commentaire.
+Les invariants de la section 5 du design doc sont vérifiés par la machine. Une modification qui en viole un fait échouer `pnpm verify`.
+
+- Core sans E/S (ni module Node intégré, ni `process`, `Date`, `fetch`) : ESLint, `"types": []` dans `packages/core/tsconfig.json` et `test/architecture/check.ts`. `test/barriers.test.ts` prouve que les trois barrières mordent.
+- Lecture seule : aucune API d'écriture disque dans `packages/*/src`, aucun `child_process` nulle part. Les écritures sont permises dans les helpers de test uniquement.
+- Déterminisme : tri avec `compareStrings` (jamais `localeCompare`), chemins avec `/`. Dans le core, ni `Math.random`, ni `Intl`, ni `toLocale*`.
+- Chaque règle porte une `source` : citation de la doc officielle (`url`, `section`, `citation`, `retrievedOn`) ou `kind: "security"` avec une justification. Sans source, pas de règle.
+- Un seuil qui ne vient pas de la doc est une constante exportée, commentée « choix du projet ».
+- Un identifiant de règle n'est jamais réutilisé, même après retrait.
+- Le rapport ne recopie jamais la valeur d'un secret.
+- Tout changement incompatible du JSON incrémente `SCHEMA_VERSION` (`packages/core/src/report.ts`) ; `packages/core/test/report.test.ts` fige la forme.
+- Le core et le CLI gardent la même version, et le core une seule dépendance (`test/packages.test.ts`). Toute dépendance d'exécution ajoutée se justifie par écrit dans le design doc.
 
 ## Ajouter une règle
 
-1. Créer `packages/core/src/rules/<id>.ts` sur le modèle de `cmd001.ts`, avec sa `source` (`kind: "doc"` ou `kind: "security"`).
-2. L'enregistrer dans `packages/core/src/rules/index.ts`.
-3. Écrire `packages/core/test/<id>.test.ts` : au moins un cas sain et un cas fautif, CRLF compris.
-4. Ajouter un cas CLI avec snapshot dans `packages/cli/test/scan.test.ts`.
-5. Mettre à jour le tableau des règles du `README.md` et `design-doc-1.md` (y compris son journal des révisions).
+1. Créer `packages/core/src/rules/<id>.ts` sur le modèle de `cmd001.ts`, puis l'enregistrer dans `packages/core/src/rules/index.ts`.
+2. Écrire `packages/core/test/<id>.test.ts`, avec au moins un cas sain et un cas fautif, CRLF compris.
+3. Ajouter un cas de bout en bout, avec snapshot, dans `packages/cli/test/scan.test.ts`. `test/rules-coverage.test.ts` exige ces deux fichiers.
+4. `packages/core/test/rules.test.ts` n'accepte que les préfixes `CMD`, `SEC` et `MEM` : l'étendre pour un nouveau préfixe.
+5. Mettre à jour le tableau des règles du `README.md` et le design doc (sections 3.x et journal des révisions).
+
+Une règle qui cite du texte du fichier dans son message le fait passer par `printable` (`packages/core/src/printable.ts`) : un diagnostic tient sur une ligne, sans caractère de contrôle brut. Le secret se cherche avant, sur le texte brut.
 
 ## Conventions
 
-- Messages visibles (diagnostics, aide, erreurs) en anglais : ils figent les snapshots. Commentaires et documentation en français.
-- Fixtures : mini-dépôts générés dans le dossier temporaire (`createRepo`). Ne jamais versionner un CLAUDE.md dans un sous-dossier : Claude Code le chargerait comme contexte.
+- Messages visibles (diagnostics, aide, erreurs d'usage) en anglais : ils figent les snapshots. Commentaires du code, messages ESLint internes et documentation en français.
+- Fixtures : mini-dépôts générés dans le dossier temporaire par `createRepo` (`packages/cli/test/helpers.ts`). Ne jamais versionner un CLAUDE.md dans un sous-dossier : Claude Code le chargerait comme contexte.
 - Faux secrets : toujours assemblés à l'exécution par morceaux, jamais une valeur au format d'un vrai jeton dans le dépôt.
-- Les deux paquets gardent la même version ; `test/packages.test.ts` le vérifie.
-- Cibles : Windows et Linux. Le dépôt est développé sous Windows ; garder les tests CRLF.
+- Cibles : Windows et Linux. Le développement se fait sous Windows ; garder les tests CRLF et de casse exacte.
+- Permissions de l'agent : `.claude/settings.json`. Ne pas les élargir sans accord ; une édition des garde-fous (configs, tests d'architecture) demande confirmation.

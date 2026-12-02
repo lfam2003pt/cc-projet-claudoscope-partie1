@@ -1,5 +1,156 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`MEM rules (phase 4) > empty sections: MEM002, one line per finding, without raw control characters > json 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "CLAUDE.md",
+      "line": 3,
+      "column": 1,
+      "ruleId": "MEM002",
+      "severity": "warn",
+      "message": "Section 'Setup' is empty: add instructions under it or remove the heading."
+    },
+    {
+      "file": "CLAUDE.md",
+      "line": 5,
+      "column": 1,
+      "ruleId": "MEM002",
+      "severity": "warn",
+      "message": "Section 'First line second line' is empty: add instructions under it or remove the heading."
+    },
+    {
+      "file": "CLAUDE.md",
+      "line": 9,
+      "column": 1,
+      "ruleId": "MEM002",
+      "severity": "warn",
+      "message": "Section 'Bad \\\\x1B[31mred' is empty: add instructions under it or remove the heading."
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 3
+  }
+}
+"
+`;
+
+exports[`MEM rules (phase 4) > empty sections: MEM002, one line per finding, without raw control characters > text 1`] = `
+"CLAUDE.md:3:1  warn   MEM002  Section 'Setup' is empty: add instructions under it or remove the heading.
+CLAUDE.md:5:1  warn   MEM002  Section 'First line second line' is empty: add instructions under it or remove the heading.
+CLAUDE.md:9:1  warn   MEM002  Section 'Bad \\x1B[31mred' is empty: add instructions under it or remove the heading.
+
+3 problems (0 errors, 3 warnings) in 1 file
+"
+`;
+
+exports[`MEM rules (phase 4) > file over 4 MiB: MEM001, exit 0 by default and 1 under --fail-on warn > json 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "CLAUDE.md",
+      "line": 1,
+      "column": 1,
+      "ruleId": "MEM001",
+      "severity": "warn",
+      "message": "File is 4194305 bytes: Claude Code skips files over 4 MiB (4194304 bytes) and loads none of it."
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1
+  }
+}
+"
+`;
+
+exports[`MEM rules (phase 4) > file over 4 MiB: MEM001, exit 0 by default and 1 under --fail-on warn > text 1`] = `
+"CLAUDE.md:1:1  warn   MEM001  File is 4194305 bytes: Claude Code skips files over 4 MiB (4194304 bytes) and loads none of it.
+
+1 problem (0 errors, 1 warning) in 1 file
+"
+`;
+
+exports[`MEM rules (phase 4) > missing verification section: MEM003 and exit 1 by default > json 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "CLAUDE.md",
+      "line": 1,
+      "column": 1,
+      "ruleId": "MEM003",
+      "severity": "error",
+      "message": "No section about verification: expected a heading such as 'Testing' or 'Vérification'."
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+"
+`;
+
+exports[`MEM rules (phase 4) > missing verification section: MEM003 and exit 1 by default > text 1`] = `
+"CLAUDE.md:1:1  error  MEM003  No section about verification: expected a heading such as 'Testing' or 'Vérification'.
+
+1 problem (1 error, 0 warnings) in 1 file
+"
+`;
+
+exports[`MEM rules: edge cases (phase 5) > secret in a heading: MEM002 quotes '(redacted)' and the report never contains the value > json 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "CLAUDE.md",
+      "line": 5,
+      "column": 1,
+      "ruleId": "MEM002",
+      "severity": "warn",
+      "message": "Section '(redacted)' is empty: add instructions under it or remove the heading."
+    },
+    {
+      "file": "CLAUDE.md",
+      "line": 5,
+      "column": 10,
+      "ruleId": "SEC001",
+      "severity": "error",
+      "message": "Clear-text secret (GitHub token): remove it from the file and revoke it."
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1
+  }
+}
+"
+`;
+
+exports[`MEM rules: edge cases (phase 5) > secret in a heading: MEM002 quotes '(redacted)' and the report never contains the value > text 1`] = `
+"CLAUDE.md:5:1  warn   MEM002  Section '(redacted)' is empty: add instructions under it or remove the heading.
+CLAUDE.md:5:10  error  SEC001  Clear-text secret (GitHub token): remove it from the file and revoke it.
+
+2 problems (1 error, 1 warning) in 1 file
+"
+`;
+
 exports[`claudoscope scan (gate 2) > ./CLAUDE.md and ./.claude/CLAUDE.md: both are scanned 1`] = `
 "{
   "schemaVersion": 1,
@@ -135,5 +286,31 @@ exports[`claudoscope scan (gate 2) > copied file tree: CMD003 (gate 4) 1`] = `
 
 exports[`claudoscope scan (gate 2) > healthy repository: exit 0 1`] = `
 "0 problems (0 errors, 0 warnings) in 1 file
+"
+`;
+
+exports[`reading (phase 1) > scans several directories, with paths relative to the working directory 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "a/CLAUDE.md",
+    "b/.claude/CLAUDE.md",
+    "b/CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "a/CLAUDE.md",
+      "line": 1,
+      "column": 1,
+      "ruleId": "CMD002",
+      "severity": "error",
+      "message": "Import '@x.md' targets 'a/x.md', which does not exist."
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
 "
 `;
