@@ -41,9 +41,13 @@
 
 ### 3.1 Surface produit
 
-- Une seule commande : `claudoscope scan [chemin]`. Sans chemin, elle analyse le répertoire courant.
-- Fichiers analysés : `./CLAUDE.md` **et** `./.claude/CLAUDE.md`, s'ils existent. *La doc dit seulement que le fichier projet peut se trouver à l'un ou l'autre endroit, sans indiquer de priorité. Analyser les deux évite d'ignorer un fichier que Claude Code charge peut-être.*
-- Aucun CLAUDE.md trouvé : code `0`, avec un message sur stderr. *Un dépôt sans CLAUDE.md n'est pas une configuration défectueuse.*
+- Une seule commande : `claudoscope scan [chemin...]`. Sans chemin, elle analyse le répertoire courant. Chaque chemin est un dossier ou un fichier, et plusieurs chemins sont acceptés (révisé le 2026-12-02).
+- Fichiers analysés : dans chaque dossier passé, `CLAUDE.md` **et** `.claude/CLAUDE.md`, s'ils existent. *La doc dit seulement que le fichier projet peut se trouver à l'un ou l'autre endroit, sans indiquer de priorité. Analyser les deux évite d'ignorer un fichier que Claude Code charge peut-être.*
+- Un fichier passé explicitement est analysé quel que soit son nom (choix du projet, sur le modèle d'ESLint). Un fichier atteint deux fois, par exemple par `scan . CLAUDE.md`, n'est analysé qu'une fois.
+- Tous les chemins sont validés avant toute lecture : un chemin introuvable donne le code `2`, sans rapport partiel.
+- Un dossier sans CLAUDE.md produit un message sur stderr ; le code dépend des autres chemins et vaut `0` si aucun fichier n'est trouvé. *Un dépôt sans CLAUDE.md n'est pas une configuration défectueuse.*
+- Les chemins du rapport sont relatifs au répertoire de travail, avec des `/`. *Avec plusieurs dossiers, des chemins relatifs à chacun d'eux seraient ambigus.*
+- Une erreur de lecture donne le code `2` et un message reformulé, `cannot read <chemin>: <raison>`, jamais le message brut de Node, qui dépend de la plateforme.
 - La sortie terminal indique, pour chaque diagnostic : `fichier:ligne:colonne`, la règle, la sévérité et le message. Elle est triée par fichier, puis ligne, puis règle.
 - Options :
   - `--format text|json` (`text` par défaut). Le JSON porte un champ `schemaVersion`.
@@ -240,3 +244,4 @@ Le nom, la licence, le runtime, le gestionnaire de paquets, l'outillage (lint, t
 | 2026-12-01 | 3.6, 7 | Premier jeu de règles simplifié en `MEM001` (fichier trop long), `MEM002` (section vide) et `MEM003` (structure minimale absente), à préciser à l'implémentation ; question 7 ajoutée. |
 | 2026-12-01 | 3.1, 3.3, 6, 8 | Alignement sur le code : options `--help` et `--version` listées ; dépendance unique du core précisée ; gate 5 et verdict adaptés à la suppression du CLAUDE.md du dépôt. |
 | 2026-12-02 | 6, 8 | Le dépôt a de nouveau un CLAUDE.md : la gate 5 l'analyse sous `--fail-on warn` et attend zéro diagnostic. |
+| 2026-12-02 | 3.1 | `scan` accepte plusieurs chemins, dossiers ou fichiers ; chemins du rapport relatifs au répertoire de travail ; erreurs de lecture reformulées (phase 1 de `tranche-verticale.md`). |

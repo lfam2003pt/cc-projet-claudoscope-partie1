@@ -1,15 +1,8 @@
-import { readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import {
-  collectImportTargets,
-  formatJson,
-  formatText,
-  reachesThreshold,
-  scan,
-  type Severity,
-} from "@claudoscope/core";
-import { fileExistsExactCase, readClaudeFiles } from "./discover.js";
+import { formatJson, formatText, reachesThreshold, scan, type Severity } from "@claudoscope/core";
+import { findExistingImports, ReadError, readSources, resolveInputs } from "./discover.js";
+import { describeFsError } from "./fs-errors.js";
 
 /** Environnement injecté : `run` ne touche jamais `process`, ce qui le rend testable. */
 export interface Io {
@@ -28,9 +21,10 @@ const FAIL_ON = ["error", "warn"] as const satisfies readonly Severity[];
 
 type Format = (typeof FORMATS)[number];
 
-const HELP = `Usage: claudoscope scan [path] [options]
+const HELP = `Usage: claudoscope scan [path...] [options]
 
-Lint the CLAUDE.md files of a repository (default path: current directory).
+Lint CLAUDE.md files (default path: current directory). A directory is searched
+for CLAUDE.md and .claude/CLAUDE.md; a file is linted whatever its name.
 
 Options:
   --format <text|json>     Report format (default: text)
@@ -62,22 +56,16 @@ function usageError(io: Io, message: string): number {
   return EXIT_USAGE;
 }
 
-function scanCommand(io: Io, pathArgument: string, format: Format, failOn: Severity): number {
-  const root = resolve(io.cwd, pathArgument);
-  let isDirectory: boolean;
-  try {
-    isDirectory = statSync(root).isDirectory();
-  } catch {
-    return usageError(io, `path not found: ${pathArgument}`);
-  }
-  if (!isDirectory) return usageError(io, `not a directory: ${pathArgument}`);
-
-  const files = readClaudeFiles(root);
-  if (files.length === 0) {
-    io.stderr(`claudoscope: no CLAUDE.md found in ${pathArgument}\n`);
+function scanCommand(io: Io, paths: readonly string[], format: Format, failOn: Severity): number {
+  // Tous les chemins sont validés avant toute lecture : jamais de rapport partiel.
+  const inputs = resolveInputs(io.cwd, paths);
+  if (!inputs.ok) return usageError(io, inputs.error);
+  for (const directory of inputs.emptyDirectories) {
+    io.stderr(`claudoscope: no CLAUDE.md found in ${directory}\n`);
   }
 
-  const existingPaths = collectImportTargets(files).filter((target) => fileExistsExactCase(root, target));
+  const files = readSources(inputs.files);
+  const existingPaths = findExistingImports(io.cwd, files);
   const findings = scan({ files, existingPaths });
   const report = { files: files.map((file) => file.path), findings };
 
@@ -128,21 +116,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     return usageError(io, `invalid --fail-on '${failOn}' (expected: ${FAIL_ON.join(", ")})`);
   }
 
-  const [command, ...rest] = positionals;
+  const [command, ...paths] = positionals;
   if (command === undefined) {
     return usageError(io, "missing command");
   }
   if (command !== "scan") {
     return usageError(io, `unknown command '${command}'`);
   }
-  if (rest.length > 1) {
-    return usageError(io, "scan accepts at most one path");
-  }
 
   try {
-    return scanCommand(io, rest[0] ?? ".", format, failOn);
+    return scanCommand(io, paths.length > 0 ? paths : ["."], format, failOn);
   } catch (error) {
-    io.stderr(`claudoscope: ${error instanceof Error ? error.message : String(error)}\n`);
+    // Erreur d'exécution : message reformulé, jamais le message brut de Node.
+    const message =
+      error instanceof ReadError ? `cannot read ${error.path}: ${describeFsError(error.cause)}` : describeFsError(error);
+    io.stderr(`claudoscope: ${message}\n`);
     return EXIT_USAGE;
   }
 }

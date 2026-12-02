@@ -5,10 +5,10 @@ Linter déterministe pour les fichiers qui encadrent un agent Claude Code (`CLAU
 ## Usage
 
 ```sh
-claudoscope scan [path] [--format text|json] [--fail-on error|warn]
+claudoscope scan [path...] [--format text|json] [--fail-on error|warn]
 ```
 
-Analyse `./CLAUDE.md` et `./.claude/CLAUDE.md` s'ils existent. Codes de sortie : `0` aucun diagnostic n'atteint le seuil, `1` au moins un l'atteint, `2` erreur d'usage ou d'exécution.
+Chaque chemin est un dossier ou un fichier (le répertoire courant par défaut). Dans un dossier, analyse `CLAUDE.md` et `.claude/CLAUDE.md` s'ils existent ; un fichier passé est analysé quel que soit son nom. Codes de sortie : `0` aucun diagnostic n'atteint le seuil, `1` au moins un l'atteint, `2` erreur d'usage ou d'exécution.
 
 | Règle | Signale | Sévérité |
 |---|---|---|

@@ -137,3 +137,29 @@ exports[`claudoscope scan (gate 2) > healthy repository: exit 0 1`] = `
 "0 problems (0 errors, 0 warnings) in 1 file
 "
 `;
+
+exports[`reading (phase 1) > scans several directories, with paths relative to the working directory 1`] = `
+"{
+  "schemaVersion": 1,
+  "files": [
+    "a/CLAUDE.md",
+    "b/.claude/CLAUDE.md",
+    "b/CLAUDE.md"
+  ],
+  "findings": [
+    {
+      "file": "a/CLAUDE.md",
+      "line": 1,
+      "column": 1,
+      "ruleId": "CMD002",
+      "severity": "error",
+      "message": "Import '@x.md' targets 'a/x.md', which does not exist."
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0
+  }
+}
+"
+`;
